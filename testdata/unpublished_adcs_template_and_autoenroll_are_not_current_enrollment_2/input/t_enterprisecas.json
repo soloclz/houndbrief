@@ -1,0 +1,1 @@
+{"data": [{"ObjectIdentifier": "CA", "Properties": {"name": "CA@TEST.LOCAL", "certthumbprint": "ABC"}, "EnabledCertTemplates": [], "HostingComputer": "S-1-5-21-1-1-1-2001", "CARegistryData": {"CASecurity": {"Collected": true, "FailureReason": null, "Data": [{"PrincipalSID": "S-1-5-21-1-1-1-1002", "RightName": "Enroll"}]}}}]}

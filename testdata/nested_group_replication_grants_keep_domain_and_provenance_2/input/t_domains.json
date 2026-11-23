@@ -1,0 +1,1 @@
+{"data": [{"ObjectIdentifier": "S-1-5-21-1-1-1", "Properties": {"name": "TEST.LOCAL"}, "Aces": [{"PrincipalSID": "S-1-5-21-1-1-1-1701", "RightName": "GetChanges"}]}, {"ObjectIdentifier": "S-1-5-21-40-50-60", "Properties": {"name": "OTHER.LOCAL"}, "Aces": [{"PrincipalSID": "S-1-5-21-1-1-1-1702", "RightName": "GetChangesAll"}]}]}

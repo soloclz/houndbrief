@@ -1,0 +1,1 @@
+recognised BloodHound files contain no objects: input

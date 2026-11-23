@@ -1,0 +1,1 @@
+{"data": [{"ObjectIdentifier": "OU-A", "Properties": {"name": "A", "blocksinheritance": false}, "Links": [{"GUID": "GPO", "IsEnforced": true}], "ChildObjects": [{"ObjectIdentifier": "OU-B"}]}, {"ObjectIdentifier": "OU-B", "Properties": {"name": "B", "blocksinheritance": true}, "ChildObjects": [{"ObjectIdentifier": "S-1-5-21-1-1-1-2001"}]}]}

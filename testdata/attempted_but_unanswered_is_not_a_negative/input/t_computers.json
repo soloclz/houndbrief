@@ -1,0 +1,1 @@
+{"data": [{"ObjectIdentifier": "S-1-5-21-1-1-1-2001", "Properties": {"name": "WS01.TEST.LOCAL"}, "Aces": [], "LocalGroups": [{"ObjectIdentifier": "S-1-5-21-1-1-1-2001-544", "Name": "ADMINISTRATORS@WS01.TEST.LOCAL", "Collected": true, "FailureReason": null, "Results": []}]}]}

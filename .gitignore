@@ -1,0 +1,17 @@
+# Build output
+/houndbrief
+/dist/
+
+# Real BloodHound collections and generated reports
+/collections/
+/reports/
+
+# OS
+.DS_Store
+
+# Agent instruction files, kept local
+CLAUDE.md
+AGENTS.md
+
+# Editor settings, kept local
+/.vscode/

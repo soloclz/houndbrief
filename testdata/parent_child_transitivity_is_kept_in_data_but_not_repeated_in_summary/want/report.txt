@@ -1,0 +1,47 @@
+== Input notes ==
+  local-group collection was attempted on 0/1 computers; the missing CanRDP/CanPSRemote/ExecuteDCOM edges are unknown, not absent
+
+== Kerberoastable candidates ==
+  alice [S-1-5-21-1-1-1-1001] (enabled=True, admincount=False): SPN account: review the long-term key and service use (serviceprincipalnames=["MSSQLSvc/db"]) [source: t_users.json:S-1-5-21-1-1-1-1001:Properties.serviceprincipalnames]
+
+== AS-REP roastable candidates ==
+  bob [S-1-5-21-1-1-1-1002] (enabled=None, admincount=None): pre-authentication disabled: review the account password (dontreqpreauth=true) [source: t_users.json:S-1-5-21-1-1-1-1002:Properties.dontreqpreauth]
+
+== Domain and Enterprise Admin group SIDs ==
+  DOMAIN ADMINS@TEST.LOCAL [S-1-5-21-1-1-1-512] (RID 512) [group source: t_groups.json]
+
+== Trust boundaries ==
+  Trust traversal and PAC SID acceptance are not modeled; verify cross-domain access before treating this relationship as a route.
+  TEST.LOCAL [S-1-5-21-1-1-1] -> CHILD.TEST.LOCAL [S-1-5-21-40-50-60]: Bidirectional ParentChild trust; SidFilteringEnabled=false [source: t_domains.json]
+
+== DCSync grant combinations ==
+  Grants are combined within each domain through recorded membership; verify effective access and deny ACEs.
+  alice -> TEST.LOCAL; grants: alice:GetChanges [source: t_domains.json:S-1-5-21-1-1-1:Aces[0]]; alice:GetChangesAll [source: t_domains.json:S-1-5-21-1-1-1:Aces[1]]
+  SRVADMINS@TEST.LOCAL -> TEST.LOCAL; grants: SRVADMINS@TEST.LOCAL:GetChanges [source: t_domains.json:S-1-5-21-1-1-1:Aces[2]]; SRVADMINS@TEST.LOCAL:GetChangesAll [source: t_domains.json:S-1-5-21-1-1-1:Aces[3]]
+
+== Object control ==
+dave
+└── GenericWrite → carol [1]
+    └── GenericAll → SRVADMINS@TEST.LOCAL [2]
+
+alice
+└── ForceChangePassword → bob [3]
+
+  [1] carol [user]: Source: t_users.json:S-1-5-21-1-1-1-1003:Aces[0]
+  [2] SRVADMINS@TEST.LOCAL [group]: Source: t_groups.json:S-1-5-21-1-1-1-1622:Aces[0]
+  [3] bob [user]: Source: t_users.json:S-1-5-21-1-1-1-1002:Aces[0]
+
+== Privileged memberships ==
+  bob --MemberOf--> DOMAIN ADMINS@TEST.LOCAL [source: t_groups.json:S-1-5-21-1-1-1-512:Members[0]]
+
+== Principals reaching Domain Admins ==
+  Recorded ACL and membership path; verify effective rights and each operation.
+  alice (2 hops): alice --ForceChangePassword--> bob --MemberOf--> DOMAIN ADMINS@TEST.LOCAL
+
+== Principals reaching high-value targets ==
+  Recorded ACL and membership path; verify effective rights and each operation.
+  carol (1 hops): carol --GenericAll--> SRVADMINS@TEST.LOCAL
+  dave (2 hops): dave --GenericWrite--> carol --GenericAll--> SRVADMINS@TEST.LOCAL
+
+== Recorded local access ==
+  WS01.TEST.LOCAL AdminTo: recorded alice [t_computers.json:S-1-5-21-1-1-1-2001:LocalAdmins]

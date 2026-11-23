@@ -1,0 +1,1534 @@
+{
+  "collection": {
+    "users": 5,
+    "groups": 2,
+    "computers": 1,
+    "local_collections": {
+      "AdminTo": {
+        "attempted": 1,
+        "answered": 1,
+        "total": 1
+      },
+      "CanRDP": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 1
+      },
+      "CanPSRemote": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 1
+      },
+      "ExecuteDCOM": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 1
+      }
+    },
+    "files": {
+      "users": 1,
+      "groups": 1,
+      "computers": 1,
+      "domains": 1
+    },
+    "metadata": {},
+    "unhandled_files": []
+  },
+  "analysis": {
+    "scope": {
+      "path_edges": [
+        "ACL object control",
+        "group membership"
+      ],
+      "separate_findings": [
+        "Kerberoast",
+        "AS-REP roast",
+        "delegation",
+        "DCSync",
+        "local admin and remote access",
+        "conditional routes with host/account/object states",
+        "sessions, SID history, user rights, policy scope, and AD CS conditions"
+      ],
+      "not_modeled": [
+        "domain/forest trust traversal",
+        "effective GPO application (candidate scope is reported separately)",
+        "verified AD CS certificate attack paths (recorded conditions are reported separately)",
+        "live session validity and credential availability",
+        "effective user rights and SID-filtering decisions",
+        "edge exploitation preconditions",
+        "effective access checks (deny ACEs and token restrictions)",
+        "Entra ID and hybrid identity"
+      ]
+    },
+    "warnings": [
+      "local-group collection was attempted on 0/1 computers; the missing CanRDP/CanPSRemote/ExecuteDCOM edges are unknown, not absent"
+    ]
+  },
+  "property_clues": [
+    {
+      "id": "S-1-5-21-1-1-1-500",
+      "name": "Administrator",
+      "kind": "user",
+      "source_file": "t_users.json",
+      "properties": {
+        "admincount": true
+      }
+    }
+  ],
+  "kerberoastable": [
+    {
+      "name": "alice",
+      "spns": [
+        "MSSQLSvc/db"
+      ],
+      "admincount": false,
+      "enabled": true,
+      "pwdlastset": null
+    }
+  ],
+  "asreproastable": [
+    "bob"
+  ],
+  "delegation": {
+    "unconstrained": [],
+    "constrained": [],
+    "rbcd": []
+  },
+  "domain_controllers": [],
+  "trusts": [],
+  "admin_group_sids": [
+    {
+      "domain_id": "S-1-5-21-1-1-1",
+      "domain": "TEST.LOCAL",
+      "group_id": "S-1-5-21-1-1-1-512",
+      "group": "DOMAIN ADMINS@TEST.LOCAL",
+      "rid": 512,
+      "source_file": "t_groups.json",
+      "administrator_memberships": []
+    }
+  ],
+  "dcsync": [
+    "SRVADMINS@TEST.LOCAL",
+    "alice"
+  ],
+  "dcsync_findings": [
+    {
+      "principal_id": "S-1-5-21-1-1-1-1001",
+      "principal": "alice",
+      "domain_id": "S-1-5-21-1-1-1",
+      "domain": "TEST.LOCAL",
+      "grants": [
+        {
+          "right": "GetChanges",
+          "granted_to_id": "S-1-5-21-1-1-1-1001",
+          "granted_to": "alice",
+          "membership_path": [
+            "S-1-5-21-1-1-1-1001"
+          ]
+        },
+        {
+          "right": "GetChangesAll",
+          "granted_to_id": "S-1-5-21-1-1-1-1001",
+          "granted_to": "alice",
+          "membership_path": [
+            "S-1-5-21-1-1-1-1001"
+          ]
+        }
+      ]
+    },
+    {
+      "principal_id": "S-1-5-21-1-1-1-1622",
+      "principal": "SRVADMINS@TEST.LOCAL",
+      "domain_id": "S-1-5-21-1-1-1",
+      "domain": "TEST.LOCAL",
+      "grants": [
+        {
+          "right": "GetChanges",
+          "granted_to_id": "S-1-5-21-1-1-1-1622",
+          "granted_to": "SRVADMINS@TEST.LOCAL",
+          "membership_path": [
+            "S-1-5-21-1-1-1-1622"
+          ]
+        },
+        {
+          "right": "GetChangesAll",
+          "granted_to_id": "S-1-5-21-1-1-1-1622",
+          "granted_to": "SRVADMINS@TEST.LOCAL",
+          "membership_path": [
+            "S-1-5-21-1-1-1-1622"
+          ]
+        }
+      ]
+    }
+  ],
+  "high_value_groups": [
+    {
+      "group": "DOMAIN ADMINS@TEST.LOCAL",
+      "members": [
+        "bob"
+      ],
+      "why": "well-known-high-value-rid"
+    },
+    {
+      "group": "SRVADMINS@TEST.LOCAL",
+      "members": [],
+      "why": "dcsync-on-domain"
+    }
+  ],
+  "account_settings": [
+    {
+      "account": {
+        "id": "S-1-5-21-1-1-1-1001",
+        "name": "alice",
+        "kind": "user",
+        "resolved": true
+      },
+      "settings": [
+        {
+          "field": "admincount",
+          "value": false,
+          "evidence": {
+            "source_file": "t_users.json",
+            "object_id": "S-1-5-21-1-1-1-1001",
+            "field": "Properties.admincount"
+          }
+        },
+        {
+          "field": "enabled",
+          "value": true,
+          "evidence": {
+            "source_file": "t_users.json",
+            "object_id": "S-1-5-21-1-1-1-1001",
+            "field": "Properties.enabled"
+          }
+        },
+        {
+          "field": "hasspn",
+          "value": true,
+          "evidence": {
+            "source_file": "t_users.json",
+            "object_id": "S-1-5-21-1-1-1-1001",
+            "field": "Properties.hasspn"
+          }
+        },
+        {
+          "field": "serviceprincipalnames",
+          "value": [
+            "MSSQLSvc/db"
+          ],
+          "evidence": {
+            "source_file": "t_users.json",
+            "object_id": "S-1-5-21-1-1-1-1001",
+            "field": "Properties.serviceprincipalnames"
+          }
+        }
+      ]
+    },
+    {
+      "account": {
+        "id": "S-1-5-21-1-1-1-1002",
+        "name": "bob",
+        "kind": "user",
+        "resolved": true
+      },
+      "settings": [
+        {
+          "field": "dontreqpreauth",
+          "value": true,
+          "evidence": {
+            "source_file": "t_users.json",
+            "object_id": "S-1-5-21-1-1-1-1002",
+            "field": "Properties.dontreqpreauth"
+          }
+        }
+      ]
+    },
+    {
+      "account": {
+        "id": "S-1-5-21-1-1-1-500",
+        "name": "Administrator",
+        "kind": "user",
+        "resolved": true
+      },
+      "settings": [
+        {
+          "field": "admincount",
+          "value": true,
+          "evidence": {
+            "source_file": "t_users.json",
+            "object_id": "S-1-5-21-1-1-1-500",
+            "field": "Properties.admincount"
+          }
+        }
+      ]
+    }
+  ],
+  "account_findings": [
+    {
+      "account": {
+        "id": "S-1-5-21-1-1-1-1001",
+        "name": "alice",
+        "kind": "user",
+        "resolved": true
+      },
+      "enabled": true,
+      "admincount": false,
+      "signals": [
+        {
+          "field": "serviceprincipalnames",
+          "value": [
+            "MSSQLSvc/db"
+          ],
+          "explanation": "SPN account: review the long-term key and service use",
+          "evidence": {
+            "source_file": "t_users.json",
+            "object_id": "S-1-5-21-1-1-1-1001",
+            "field": "Properties.serviceprincipalnames"
+          }
+        }
+      ]
+    },
+    {
+      "account": {
+        "id": "S-1-5-21-1-1-1-1002",
+        "name": "bob",
+        "kind": "user",
+        "resolved": true
+      },
+      "enabled": null,
+      "admincount": null,
+      "signals": [
+        {
+          "field": "dontreqpreauth",
+          "value": true,
+          "explanation": "pre-authentication disabled: review the account password",
+          "evidence": {
+            "source_file": "t_users.json",
+            "object_id": "S-1-5-21-1-1-1-1002",
+            "field": "Properties.dontreqpreauth"
+          }
+        }
+      ]
+    }
+  ],
+  "replication_aces": [
+    {
+      "domain": {
+        "id": "S-1-5-21-1-1-1",
+        "name": "TEST.LOCAL",
+        "kind": "domain",
+        "resolved": true
+      },
+      "principal": {
+        "id": "S-1-5-21-1-1-1-1001",
+        "name": "alice",
+        "kind": "user",
+        "resolved": true
+      },
+      "right": "GetChanges",
+      "evidence": {
+        "source_file": "t_domains.json",
+        "object_id": "S-1-5-21-1-1-1",
+        "field": "Aces[0]"
+      },
+      "principal_live": true,
+      "domain_live": true
+    },
+    {
+      "domain": {
+        "id": "S-1-5-21-1-1-1",
+        "name": "TEST.LOCAL",
+        "kind": "domain",
+        "resolved": true
+      },
+      "principal": {
+        "id": "S-1-5-21-1-1-1-1001",
+        "name": "alice",
+        "kind": "user",
+        "resolved": true
+      },
+      "right": "GetChangesAll",
+      "evidence": {
+        "source_file": "t_domains.json",
+        "object_id": "S-1-5-21-1-1-1",
+        "field": "Aces[1]"
+      },
+      "principal_live": true,
+      "domain_live": true
+    },
+    {
+      "domain": {
+        "id": "S-1-5-21-1-1-1",
+        "name": "TEST.LOCAL",
+        "kind": "domain",
+        "resolved": true
+      },
+      "principal": {
+        "id": "S-1-5-21-1-1-1-1622",
+        "name": "SRVADMINS@TEST.LOCAL",
+        "kind": "group",
+        "resolved": true
+      },
+      "right": "GetChanges",
+      "evidence": {
+        "source_file": "t_domains.json",
+        "object_id": "S-1-5-21-1-1-1",
+        "field": "Aces[2]"
+      },
+      "principal_live": true,
+      "domain_live": true
+    },
+    {
+      "domain": {
+        "id": "S-1-5-21-1-1-1",
+        "name": "TEST.LOCAL",
+        "kind": "domain",
+        "resolved": true
+      },
+      "principal": {
+        "id": "S-1-5-21-1-1-1-1622",
+        "name": "SRVADMINS@TEST.LOCAL",
+        "kind": "group",
+        "resolved": true
+      },
+      "right": "GetChangesAll",
+      "evidence": {
+        "source_file": "t_domains.json",
+        "object_id": "S-1-5-21-1-1-1",
+        "field": "Aces[3]"
+      },
+      "principal_live": true,
+      "domain_live": true
+    }
+  ],
+  "recorded_edges": [
+    {
+      "from_id": "S-1-5-21-1-1-1-1001",
+      "from": "alice",
+      "from_kind": "user",
+      "to_id": "S-1-5-21-1-1-1-1002",
+      "to": "bob",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "ForceChangePassword",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-1002",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1002",
+      "from": "bob",
+      "from_kind": "user",
+      "to_id": "S-1-5-21-1-1-1-1003",
+      "to": "carol",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-1003",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1002",
+      "from": "bob",
+      "from_kind": "user",
+      "to_id": "S-1-5-21-1-1-1-512",
+      "to": "DOMAIN ADMINS@TEST.LOCAL",
+      "to_kind": "group",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "MemberOf",
+      "evidence": [
+        {
+          "source_file": "t_groups.json",
+          "object_id": "S-1-5-21-1-1-1-512",
+          "field": "Members[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1003",
+      "from": "carol",
+      "from_kind": "user",
+      "to_id": "S-1-5-21-1-1-1-1622",
+      "to": "SRVADMINS@TEST.LOCAL",
+      "to_kind": "group",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericAll",
+      "evidence": [
+        {
+          "source_file": "t_groups.json",
+          "object_id": "S-1-5-21-1-1-1-1622",
+          "field": "Aces[0]"
+        }
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "id": "S-1-5-21-1-1-1-1001",
+      "name": "alice",
+      "kind": "user",
+      "reason": "dcsync-on-domain",
+      "domain_admins": false
+    },
+    {
+      "id": "S-1-5-21-1-1-1-1622",
+      "name": "SRVADMINS@TEST.LOCAL",
+      "kind": "group",
+      "reason": "dcsync-on-domain",
+      "domain_admins": false
+    },
+    {
+      "id": "S-1-5-21-1-1-1-500",
+      "name": "Administrator",
+      "kind": "user",
+      "reason": "well-known-high-value-rid",
+      "domain_admins": false
+    },
+    {
+      "id": "S-1-5-21-1-1-1-512",
+      "name": "DOMAIN ADMINS@TEST.LOCAL",
+      "kind": "group",
+      "reason": "well-known-high-value-rid",
+      "domain_admins": true
+    }
+  ],
+  "reachers": [
+    {
+      "id": "S-1-5-21-1-1-1-1002",
+      "name": "bob",
+      "hops": 1,
+      "path": [
+        {
+          "name": "bob",
+          "via": "MemberOf"
+        },
+        {
+          "name": "DOMAIN ADMINS@TEST.LOCAL",
+          "via": ""
+        }
+      ]
+    },
+    {
+      "id": "S-1-5-21-1-1-1-1003",
+      "name": "carol",
+      "hops": 1,
+      "path": [
+        {
+          "name": "carol",
+          "via": "GenericAll"
+        },
+        {
+          "name": "SRVADMINS@TEST.LOCAL",
+          "via": ""
+        }
+      ]
+    }
+  ],
+  "da_reachers": [
+    {
+      "id": "S-1-5-21-1-1-1-1002",
+      "name": "bob",
+      "hops": 1,
+      "path": [
+        {
+          "name": "bob",
+          "via": "MemberOf"
+        },
+        {
+          "name": "DOMAIN ADMINS@TEST.LOCAL",
+          "via": ""
+        }
+      ]
+    },
+    {
+      "id": "S-1-5-21-1-1-1-1001",
+      "name": "alice",
+      "hops": 2,
+      "path": [
+        {
+          "name": "alice",
+          "via": "ForceChangePassword"
+        },
+        {
+          "name": "bob",
+          "via": "MemberOf"
+        },
+        {
+          "name": "DOMAIN ADMINS@TEST.LOCAL",
+          "via": ""
+        }
+      ]
+    }
+  ],
+  "conditional_reachers": [
+    {
+      "start": {
+        "id": "S-1-5-21-1-1-1-1002",
+        "name": "bob",
+        "kind": "user",
+        "resolved": true
+      },
+      "target": {
+        "id": "S-1-5-21-1-1-1-512",
+        "name": "DOMAIN ADMINS@TEST.LOCAL",
+        "kind": "group",
+        "resolved": true
+      },
+      "steps": [
+        {
+          "source": {
+            "id": "S-1-5-21-1-1-1-1002",
+            "name": "bob",
+            "kind": "user",
+            "resolved": true
+          },
+          "source_state": "principal",
+          "target": {
+            "id": "S-1-5-21-1-1-1-512",
+            "name": "DOMAIN ADMINS@TEST.LOCAL",
+            "kind": "group",
+            "resolved": true
+          },
+          "target_state": "principal",
+          "relationship": "MemberOf",
+          "evidence": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-512",
+              "field": "Members[0]"
+            }
+          ],
+          "requires": [
+            "membership is effective in the authentication token"
+          ]
+        }
+      ]
+    },
+    {
+      "start": {
+        "id": "S-1-5-21-1-1-1-1003",
+        "name": "carol",
+        "kind": "user",
+        "resolved": true
+      },
+      "target": {
+        "id": "S-1-5-21-1-1-1-1622",
+        "name": "SRVADMINS@TEST.LOCAL",
+        "kind": "group",
+        "resolved": true
+      },
+      "steps": [
+        {
+          "source": {
+            "id": "S-1-5-21-1-1-1-1003",
+            "name": "carol",
+            "kind": "user",
+            "resolved": true
+          },
+          "source_state": "principal",
+          "target": {
+            "id": "S-1-5-21-1-1-1-1622",
+            "name": "SRVADMINS@TEST.LOCAL",
+            "kind": "group",
+            "resolved": true
+          },
+          "target_state": "principal",
+          "relationship": "GenericAll",
+          "evidence": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-1622",
+              "field": "Aces[0]"
+            }
+          ],
+          "requires": [
+            "verify the operation allowed on this object type, effective ACL and account prerequisites"
+          ]
+        }
+      ]
+    }
+  ],
+  "conditional_da_reachers": [
+    {
+      "start": {
+        "id": "S-1-5-21-1-1-1-1002",
+        "name": "bob",
+        "kind": "user",
+        "resolved": true
+      },
+      "target": {
+        "id": "S-1-5-21-1-1-1-512",
+        "name": "DOMAIN ADMINS@TEST.LOCAL",
+        "kind": "group",
+        "resolved": true
+      },
+      "steps": [
+        {
+          "source": {
+            "id": "S-1-5-21-1-1-1-1002",
+            "name": "bob",
+            "kind": "user",
+            "resolved": true
+          },
+          "source_state": "principal",
+          "target": {
+            "id": "S-1-5-21-1-1-1-512",
+            "name": "DOMAIN ADMINS@TEST.LOCAL",
+            "kind": "group",
+            "resolved": true
+          },
+          "target_state": "principal",
+          "relationship": "MemberOf",
+          "evidence": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-512",
+              "field": "Members[0]"
+            }
+          ],
+          "requires": [
+            "membership is effective in the authentication token"
+          ]
+        }
+      ]
+    },
+    {
+      "start": {
+        "id": "S-1-5-21-1-1-1-1001",
+        "name": "alice",
+        "kind": "user",
+        "resolved": true
+      },
+      "target": {
+        "id": "S-1-5-21-1-1-1-512",
+        "name": "DOMAIN ADMINS@TEST.LOCAL",
+        "kind": "group",
+        "resolved": true
+      },
+      "steps": [
+        {
+          "source": {
+            "id": "S-1-5-21-1-1-1-1001",
+            "name": "alice",
+            "kind": "user",
+            "resolved": true
+          },
+          "source_state": "principal",
+          "target": {
+            "id": "S-1-5-21-1-1-1-1002",
+            "name": "bob",
+            "kind": "user",
+            "resolved": true
+          },
+          "target_state": "principal",
+          "relationship": "ForceChangePassword",
+          "evidence": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1002",
+              "field": "Aces[0]"
+            }
+          ],
+          "requires": [
+            "verify the operation allowed on this object type, effective ACL and account prerequisites"
+          ]
+        },
+        {
+          "source": {
+            "id": "S-1-5-21-1-1-1-1002",
+            "name": "bob",
+            "kind": "user",
+            "resolved": true
+          },
+          "source_state": "principal",
+          "target": {
+            "id": "S-1-5-21-1-1-1-512",
+            "name": "DOMAIN ADMINS@TEST.LOCAL",
+            "kind": "group",
+            "resolved": true
+          },
+          "target_state": "principal",
+          "relationship": "MemberOf",
+          "evidence": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-512",
+              "field": "Members[0]"
+            }
+          ],
+          "requires": [
+            "membership is effective in the authentication token"
+          ]
+        }
+      ]
+    }
+  ],
+  "deleted_reachers": [],
+  "deleted_da_reachers": [],
+  "deleted_domain_grants": [],
+  "extended": {
+    "access": [
+      {
+        "computer": {
+          "id": "S-1-5-21-1-1-1-2001",
+          "name": "WS01.TEST.LOCAL",
+          "kind": "computer",
+          "resolved": true
+        },
+        "right": "AdminTo",
+        "state": "recorded",
+        "principals": [
+          {
+            "id": "S-1-5-21-1-1-1-1001",
+            "name": "alice",
+            "kind": "user",
+            "resolved": true
+          }
+        ],
+        "raw": {
+          "Collected": true,
+          "Results": [
+            {
+              "ObjectIdentifier": "S-1-5-21-1-1-1-1001",
+              "ObjectType": "User"
+            }
+          ]
+        },
+        "evidence": {
+          "source_file": "t_computers.json",
+          "object_id": "S-1-5-21-1-1-1-2001",
+          "field": "LocalAdmins"
+        }
+      }
+    ],
+    "sessions": [
+      {
+        "computer": {
+          "id": "S-1-5-21-1-1-1-2001",
+          "name": "WS01.TEST.LOCAL",
+          "kind": "computer",
+          "resolved": true
+        },
+        "method": "Sessions",
+        "state": "missing",
+        "collected": null,
+        "failure_reason": null,
+        "entries": [],
+        "evidence": {
+          "source_file": "t_computers.json",
+          "object_id": "S-1-5-21-1-1-1-2001",
+          "field": "Sessions"
+        }
+      },
+      {
+        "computer": {
+          "id": "S-1-5-21-1-1-1-2001",
+          "name": "WS01.TEST.LOCAL",
+          "kind": "computer",
+          "resolved": true
+        },
+        "method": "PrivilegedSessions",
+        "state": "missing",
+        "collected": null,
+        "failure_reason": null,
+        "entries": [],
+        "evidence": {
+          "source_file": "t_computers.json",
+          "object_id": "S-1-5-21-1-1-1-2001",
+          "field": "PrivilegedSessions"
+        }
+      },
+      {
+        "computer": {
+          "id": "S-1-5-21-1-1-1-2001",
+          "name": "WS01.TEST.LOCAL",
+          "kind": "computer",
+          "resolved": true
+        },
+        "method": "RegistrySessions",
+        "state": "missing",
+        "collected": null,
+        "failure_reason": null,
+        "entries": [],
+        "evidence": {
+          "source_file": "t_computers.json",
+          "object_id": "S-1-5-21-1-1-1-2001",
+          "field": "RegistrySessions"
+        }
+      }
+    ],
+    "sid-history": [],
+    "user-rights": [],
+    "policy": {
+      "links": [],
+      "effects": [],
+      "changes": [],
+      "issues": []
+    },
+    "adcs": {
+      "principal": null,
+      "objects": [],
+      "cas": [],
+      "templates": [],
+      "publications": [],
+      "issuance_policies": [],
+      "esc_summary": [
+        {
+          "esc": "ESC1",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published template + actor enrollment + no approval/signatures + supplied subject + client authentication",
+          "verify": "verify issued subject/SID extension and certificate authentication"
+        },
+        {
+          "esc": "ESC2",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable template with Any Purpose or no effective EKU restriction",
+          "verify": "verify certificate constraints and a separate target template when using an enrollment agent"
+        },
+        {
+          "esc": "ESC3",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable Certificate Request Agent template",
+          "verify": "verify agent restrictions, target template and authorized-signature rules"
+        },
+        {
+          "esc": "ESC4",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "selected actor has dangerous control of a certificate template object",
+          "verify": "verify the specific writable attributes, publication and reversible change"
+        },
+        {
+          "esc": "ESC5",
+          "state": "unknown",
+          "candidates": [],
+          "method": "selected actor controls another PKI directory object",
+          "verify": "verify object-specific consequence; directory control is not CA service control"
+        },
+        {
+          "esc": "ESC6",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA accepts request SAN attributes and actor can enroll",
+          "verify": "verify CA disposition, an authentication template, issued SAN/SID and mapping"
+        },
+        {
+          "esc": "ESC7",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "selected actor has ManageCA or ManageCertificates in confirmed CA service security",
+          "verify": "verify effective CA role and the exact permitted operation"
+        },
+        {
+          "esc": "ESC8",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "HTTP Web Enrollment, or HTTPS Web Enrollment without verified channel binding",
+          "verify": "verify NTLM, EPA/channel binding, TLS topology and relay result"
+        },
+        {
+          "esc": "ESC9",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable client-authentication template disables the SID security extension",
+          "verify": "verify issued certificate and current KDC/Schannel mapping enforcement"
+        },
+        {
+          "esc": "ESC10",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "weak certificate mapping configuration on the authentication target",
+          "verify": "not observable in BloodHound JSON; inspect KDC/Schannel configuration and effective updates"
+        },
+        {
+          "esc": "ESC11",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA does not enforce encrypted MS-ICPR requests",
+          "verify": "verify CA InterfaceFlags, RPC packet privacy, NTLM and relay result"
+        },
+        {
+          "esc": "ESC12",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA private key material can be obtained",
+          "verify": "not observable in BloodHound JSON; verify key location, protection and authorized backup access"
+        },
+        {
+          "esc": "ESC13",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable client-authentication template links an issuance policy to a group, or actor controls its OID object",
+          "verify": "verify issued policy, AMA token group and resource access"
+        },
+        {
+          "esc": "ESC14",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "actor can create or modify a weak explicit certificate mapping",
+          "verify": "not safely observable from generic BloodHound ACEs; verify altSecurityIdentities and attribute-specific control"
+        },
+        {
+          "esc": "ESC15",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable schema-v1 template lets the enrollee supply subject",
+          "verify": "verify CVE-2024-49019 patch state and issued application policies"
+        },
+        {
+          "esc": "ESC16",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA disables the SID security extension",
+          "verify": "verify DisableExtensionList, issued certificate and current KDC/Schannel mapping enforcement"
+        },
+        {
+          "esc": "ESC17",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable server-authentication template lets the enrollee supply subject",
+          "verify": "verify service identity use, certificate contents and application validation"
+        }
+      ],
+      "esc_assessments": [
+        {
+          "esc": "ESC5",
+          "object": {
+            "id": "(PKI objects)",
+            "name": "(PKI objects)"
+          },
+          "state": "unknown",
+          "checks": {
+            "actor_has_pki_object_control": null
+          },
+          "evidence": null,
+          "matches": []
+        },
+        {
+          "esc": "ESC10",
+          "object": {
+            "id": "(external state)",
+            "name": "(external state)"
+          },
+          "state": "not-observable",
+          "checks": {
+            "observable_in_collection": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC12",
+          "object": {
+            "id": "(external state)",
+            "name": "(external state)"
+          },
+          "state": "not-observable",
+          "checks": {
+            "observable_in_collection": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC14",
+          "object": {
+            "id": "(external state)",
+            "name": "(external state)"
+          },
+          "state": "not-observable",
+          "checks": {
+            "observable_in_collection": null
+          },
+          "evidence": null
+        }
+      ],
+      "limitations": [
+        "Recorded grants exclude deny ACE/token evaluation; absent grants are not an effective denial.",
+        "Template checks are configuration matches, not verified ESC attack paths.",
+        "Collector default values are not independently verified CA observations; no certificate-chain validation.",
+        "not-observable means the BloodHound collection lacks a required data source; it is not a negative finding."
+      ]
+    },
+    "coverage": {
+      "fields": [
+        {
+          "kind": "computer",
+          "field": "Aces",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "t_computers.json",
+              "object_id": "S-1-5-21-1-1-1-2001",
+              "field": "Aces"
+            }
+          ]
+        },
+        {
+          "kind": "computer",
+          "field": "LocalAdmins.Collected",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "local access",
+          "examples": [
+            {
+              "source_file": "t_computers.json",
+              "object_id": "S-1-5-21-1-1-1-2001",
+              "field": "LocalAdmins.Collected"
+            }
+          ]
+        },
+        {
+          "kind": "computer",
+          "field": "LocalAdmins.Results[].ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "local access",
+          "examples": [
+            {
+              "source_file": "t_computers.json",
+              "object_id": "S-1-5-21-1-1-1-2001",
+              "field": "LocalAdmins.Results[].ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "computer",
+          "field": "LocalAdmins.Results[].ObjectType",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "local access",
+          "examples": [
+            {
+              "source_file": "t_computers.json",
+              "object_id": "S-1-5-21-1-1-1-2001",
+              "field": "LocalAdmins.Results[].ObjectType"
+            }
+          ]
+        },
+        {
+          "kind": "computer",
+          "field": "ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_computers.json",
+              "object_id": "S-1-5-21-1-1-1-2001",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "computer",
+          "field": "Properties.name",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_computers.json",
+              "object_id": "S-1-5-21-1-1-1-2001",
+              "field": "Properties.name"
+            }
+          ]
+        },
+        {
+          "kind": "domain",
+          "field": "Aces[].PrincipalSID",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "t_domains.json",
+              "object_id": "S-1-5-21-1-1-1",
+              "field": "Aces[].PrincipalSID"
+            }
+          ]
+        },
+        {
+          "kind": "domain",
+          "field": "Aces[].RightName",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "t_domains.json",
+              "object_id": "S-1-5-21-1-1-1",
+              "field": "Aces[].RightName"
+            }
+          ]
+        },
+        {
+          "kind": "domain",
+          "field": "ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_domains.json",
+              "object_id": "S-1-5-21-1-1-1",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "domain",
+          "field": "Properties.name",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_domains.json",
+              "object_id": "S-1-5-21-1-1-1",
+              "field": "Properties.name"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Aces",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-512",
+              "field": "Aces"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Aces[].PrincipalSID",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-1622",
+              "field": "Aces[].PrincipalSID"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Aces[].RightName",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-1622",
+              "field": "Aces[].RightName"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Members",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "membership",
+          "examples": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-1622",
+              "field": "Members"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Members[].ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "membership",
+          "examples": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-512",
+              "field": "Members[].ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Members[].ObjectType",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "membership",
+          "examples": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-512",
+              "field": "Members[].ObjectType"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "ObjectIdentifier",
+          "object_count": 2,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-512",
+              "field": "ObjectIdentifier"
+            },
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-1622",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Properties.name",
+          "object_count": 2,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-512",
+              "field": "Properties.name"
+            },
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-1622",
+              "field": "Properties.name"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "Aces",
+          "object_count": 3,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1001",
+              "field": "Aces"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-500",
+              "field": "Aces"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1004",
+              "field": "Aces"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "Aces[].PrincipalSID",
+          "object_count": 2,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1002",
+              "field": "Aces[].PrincipalSID"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1003",
+              "field": "Aces[].PrincipalSID"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "Aces[].RightName",
+          "object_count": 2,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1002",
+              "field": "Aces[].RightName"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1003",
+              "field": "Aces[].RightName"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "ObjectIdentifier",
+          "object_count": 5,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1001",
+              "field": "ObjectIdentifier"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1002",
+              "field": "ObjectIdentifier"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-500",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "Properties.admincount",
+          "object_count": 2,
+          "status": "query-outlet",
+          "outlet": "clues",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1001",
+              "field": "Properties.admincount"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-500",
+              "field": "Properties.admincount"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "Properties.dontreqpreauth",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "asrep",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1002",
+              "field": "Properties.dontreqpreauth"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "Properties.enabled",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "clues",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1001",
+              "field": "Properties.enabled"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "Properties.hasspn",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "kerberoast",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1001",
+              "field": "Properties.hasspn"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "Properties.samaccountname",
+          "object_count": 5,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1001",
+              "field": "Properties.samaccountname"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1002",
+              "field": "Properties.samaccountname"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-500",
+              "field": "Properties.samaccountname"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "Properties.serviceprincipalnames[]",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "kerberoast",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-1001",
+              "field": "Properties.serviceprincipalnames[]"
+            }
+          ]
+        }
+      ],
+      "unhandled_files": [],
+      "unmodeled_ace_rights": [],
+      "limitations": [
+        "query-outlet identifies a known field shape with a dedicated outlet, not a verified effective-access conclusion.",
+        "raw-only fields remain available through object; counts describe only loaded input."
+      ]
+    }
+  },
+  "raw_observations": []
+}

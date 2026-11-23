@@ -1,0 +1,1 @@
+{"data": [{"ObjectIdentifier": "TEMPLATE", "Properties": {"name": "LOGIN@TEST.LOCAL", "authenticationenabled": true, "enrolleesuppliessubject": true, "requiresmanagerapproval": false, "authorizedsignatures": 0, "effectiveekus": []}, "Aces": [{"PrincipalSID": "S-1-5-21-1-1-1-512", "RightName": "Enroll"}]}]}

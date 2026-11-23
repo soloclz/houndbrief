@@ -1,0 +1,763 @@
+{
+  "collection": {
+    "users": 0,
+    "groups": 1,
+    "computers": 0,
+    "local_collections": {
+      "AdminTo": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 0
+      },
+      "CanRDP": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 0
+      },
+      "CanPSRemote": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 0
+      },
+      "ExecuteDCOM": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 0
+      }
+    },
+    "files": {
+      "groups": 1
+    },
+    "metadata": {
+      "sample_groups.json": {
+        "type": "groups",
+        "count": 2,
+        "version": 6,
+        "methods": 0,
+        "collectorversion": "RustHound-CE v2.5.13"
+      }
+    },
+    "unhandled_files": []
+  },
+  "analysis": {
+    "scope": {
+      "path_edges": [
+        "ACL object control",
+        "group membership"
+      ],
+      "separate_findings": [
+        "Kerberoast",
+        "AS-REP roast",
+        "delegation",
+        "DCSync",
+        "local admin and remote access",
+        "conditional routes with host/account/object states",
+        "sessions, SID history, user rights, policy scope, and AD CS conditions"
+      ],
+      "not_modeled": [
+        "domain/forest trust traversal",
+        "effective GPO application (candidate scope is reported separately)",
+        "verified AD CS certificate attack paths (recorded conditions are reported separately)",
+        "live session validity and credential availability",
+        "effective user rights and SID-filtering decisions",
+        "edge exploitation preconditions",
+        "effective access checks (deny ACEs and token restrictions)",
+        "Entra ID and hybrid identity"
+      ]
+    },
+    "warnings": [
+      "RustHound builtin placeholders normalized (1): EXAMPLE.TEST-S-1-5-32-548; kept populated records and ignored matching empty defaults; original files and metadata counts unchanged",
+      "users collection is missing or empty; roast and user-path results are incomplete",
+      "domains collection is missing or empty; DCSync detection is unavailable",
+      "computers collection is missing or empty; local/remote access cannot be assessed",
+      "7 field paths have no dedicated query outlet; use coverage --raw-only or object"
+    ]
+  },
+  "property_clues": [
+    {
+      "id": "EXAMPLE.TEST-S-1-5-32-548",
+      "name": "ACCOUNT OPERATORS@EXAMPLE.TEST",
+      "kind": "group",
+      "source_file": "sample_groups.json",
+      "properties": {
+        "description": "Synthetic actual directory object",
+        "admincount": true
+      }
+    }
+  ],
+  "kerberoastable": [],
+  "asreproastable": [],
+  "delegation": {
+    "unconstrained": [],
+    "constrained": [],
+    "rbcd": []
+  },
+  "domain_controllers": [],
+  "trusts": [],
+  "admin_group_sids": [],
+  "dcsync": [],
+  "dcsync_findings": [],
+  "high_value_groups": [
+    {
+      "group": "Account Operators",
+      "members": [],
+      "why": "well-known-high-value-rid"
+    }
+  ],
+  "account_settings": [],
+  "account_findings": [],
+  "replication_aces": [],
+  "recorded_edges": [
+    {
+      "from_id": "S-1-5-21-10-20-30-1101",
+      "from": "S-1-5-21-10-20-30-1101",
+      "from_kind": "?",
+      "to_id": "EXAMPLE.TEST-S-1-5-32-548",
+      "to": "Account Operators",
+      "to_kind": "group",
+      "from_resolved": false,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "MemberOf",
+      "evidence": [
+        {
+          "source_file": "sample_groups.json",
+          "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+          "field": "Members[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-10-20-30-1101",
+      "from": "S-1-5-21-10-20-30-1101",
+      "from_kind": "?",
+      "to_id": "EXAMPLE.TEST-S-1-5-32-548",
+      "to": "Account Operators",
+      "to_kind": "group",
+      "from_resolved": false,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "WriteDacl",
+      "evidence": [
+        {
+          "source_file": "sample_groups.json",
+          "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+          "field": "Aces[0]"
+        }
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "id": "EXAMPLE.TEST-S-1-5-32-548",
+      "name": "Account Operators",
+      "kind": "group",
+      "reason": "well-known-high-value-rid",
+      "domain_admins": false
+    }
+  ],
+  "reachers": [],
+  "da_reachers": [],
+  "conditional_reachers": [],
+  "conditional_da_reachers": [],
+  "deleted_reachers": [],
+  "deleted_da_reachers": [],
+  "deleted_domain_grants": [],
+  "extended": {
+    "access": [],
+    "sessions": [],
+    "sid-history": [],
+    "user-rights": [],
+    "policy": {
+      "links": [],
+      "effects": [],
+      "changes": [],
+      "issues": []
+    },
+    "adcs": {
+      "principal": null,
+      "objects": [],
+      "cas": [],
+      "templates": [],
+      "publications": [],
+      "issuance_policies": [],
+      "esc_summary": [
+        {
+          "esc": "ESC1",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published template + actor enrollment + no approval/signatures + supplied subject + client authentication",
+          "verify": "verify issued subject/SID extension and certificate authentication"
+        },
+        {
+          "esc": "ESC2",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable template with Any Purpose or no effective EKU restriction",
+          "verify": "verify certificate constraints and a separate target template when using an enrollment agent"
+        },
+        {
+          "esc": "ESC3",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable Certificate Request Agent template",
+          "verify": "verify agent restrictions, target template and authorized-signature rules"
+        },
+        {
+          "esc": "ESC4",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "selected actor has dangerous control of a certificate template object",
+          "verify": "verify the specific writable attributes, publication and reversible change"
+        },
+        {
+          "esc": "ESC5",
+          "state": "unknown",
+          "candidates": [],
+          "method": "selected actor controls another PKI directory object",
+          "verify": "verify object-specific consequence; directory control is not CA service control"
+        },
+        {
+          "esc": "ESC6",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA accepts request SAN attributes and actor can enroll",
+          "verify": "verify CA disposition, an authentication template, issued SAN/SID and mapping"
+        },
+        {
+          "esc": "ESC7",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "selected actor has ManageCA or ManageCertificates in confirmed CA service security",
+          "verify": "verify effective CA role and the exact permitted operation"
+        },
+        {
+          "esc": "ESC8",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "HTTP Web Enrollment, or HTTPS Web Enrollment without verified channel binding",
+          "verify": "verify NTLM, EPA/channel binding, TLS topology and relay result"
+        },
+        {
+          "esc": "ESC9",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable client-authentication template disables the SID security extension",
+          "verify": "verify issued certificate and current KDC/Schannel mapping enforcement"
+        },
+        {
+          "esc": "ESC10",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "weak certificate mapping configuration on the authentication target",
+          "verify": "not observable in BloodHound JSON; inspect KDC/Schannel configuration and effective updates"
+        },
+        {
+          "esc": "ESC11",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA does not enforce encrypted MS-ICPR requests",
+          "verify": "verify CA InterfaceFlags, RPC packet privacy, NTLM and relay result"
+        },
+        {
+          "esc": "ESC12",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA private key material can be obtained",
+          "verify": "not observable in BloodHound JSON; verify key location, protection and authorized backup access"
+        },
+        {
+          "esc": "ESC13",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable client-authentication template links an issuance policy to a group, or actor controls its OID object",
+          "verify": "verify issued policy, AMA token group and resource access"
+        },
+        {
+          "esc": "ESC14",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "actor can create or modify a weak explicit certificate mapping",
+          "verify": "not safely observable from generic BloodHound ACEs; verify altSecurityIdentities and attribute-specific control"
+        },
+        {
+          "esc": "ESC15",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable schema-v1 template lets the enrollee supply subject",
+          "verify": "verify CVE-2024-49019 patch state and issued application policies"
+        },
+        {
+          "esc": "ESC16",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA disables the SID security extension",
+          "verify": "verify DisableExtensionList, issued certificate and current KDC/Schannel mapping enforcement"
+        },
+        {
+          "esc": "ESC17",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable server-authentication template lets the enrollee supply subject",
+          "verify": "verify service identity use, certificate contents and application validation"
+        }
+      ],
+      "esc_assessments": [
+        {
+          "esc": "ESC5",
+          "object": {
+            "id": "(PKI objects)",
+            "name": "(PKI objects)"
+          },
+          "state": "unknown",
+          "checks": {
+            "actor_has_pki_object_control": null
+          },
+          "evidence": null,
+          "matches": []
+        },
+        {
+          "esc": "ESC10",
+          "object": {
+            "id": "(external state)",
+            "name": "(external state)"
+          },
+          "state": "not-observable",
+          "checks": {
+            "observable_in_collection": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC12",
+          "object": {
+            "id": "(external state)",
+            "name": "(external state)"
+          },
+          "state": "not-observable",
+          "checks": {
+            "observable_in_collection": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC14",
+          "object": {
+            "id": "(external state)",
+            "name": "(external state)"
+          },
+          "state": "not-observable",
+          "checks": {
+            "observable_in_collection": null
+          },
+          "evidence": null
+        }
+      ],
+      "limitations": [
+        "Recorded grants exclude deny ACE/token evaluation; absent grants are not an effective denial.",
+        "Template checks are configuration matches, not verified ESC attack paths.",
+        "Collector default values are not independently verified CA observations; no certificate-chain validation.",
+        "not-observable means the BloodHound collection lacks a required data source; it is not a negative finding."
+      ]
+    },
+    "coverage": {
+      "fields": [
+        {
+          "kind": "group",
+          "field": "Aces[].IsInherited",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Aces[].IsInherited"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Aces[].PrincipalSID",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Aces[].PrincipalSID"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Aces[].PrincipalType",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Aces[].PrincipalType"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Aces[].RightName",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Aces[].RightName"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "ContainedBy",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "policy",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "ContainedBy"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "IsACLProtected",
+          "object_count": 1,
+          "status": "raw-only",
+          "outlet": "object",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "IsACLProtected"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "IsDeleted",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "conditional route exclusion",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "IsDeleted"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Members[].ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "membership",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Members[].ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Members[].ObjectType",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "membership",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Members[].ObjectType"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Properties.admincount",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "clues",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Properties.admincount"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Properties.description",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "clues",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Properties.description"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Properties.distinguishedname",
+          "object_count": 1,
+          "status": "raw-only",
+          "outlet": "object",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Properties.distinguishedname"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Properties.domain",
+          "object_count": 1,
+          "status": "raw-only",
+          "outlet": "object",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Properties.domain"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Properties.domainsid",
+          "object_count": 1,
+          "status": "raw-only",
+          "outlet": "object",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Properties.domainsid"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Properties.highvalue",
+          "object_count": 1,
+          "status": "raw-only",
+          "outlet": "object",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Properties.highvalue"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Properties.isaclprotected",
+          "object_count": 1,
+          "status": "raw-only",
+          "outlet": "object",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Properties.isaclprotected"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Properties.name",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Properties.name"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Properties.samaccountname",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Properties.samaccountname"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Properties.whencreated",
+          "object_count": 1,
+          "status": "raw-only",
+          "outlet": "object",
+          "examples": [
+            {
+              "source_file": "sample_groups.json",
+              "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+              "field": "Properties.whencreated"
+            }
+          ]
+        }
+      ],
+      "unhandled_files": [],
+      "unmodeled_ace_rights": [],
+      "limitations": [
+        "query-outlet identifies a known field shape with a dedicated outlet, not a verified effective-access conclusion.",
+        "raw-only fields remain available through object; counts describe only loaded input."
+      ]
+    }
+  },
+  "raw_observations": [
+    {
+      "object": {
+        "id": "EXAMPLE.TEST-S-1-5-32-548",
+        "name": "ACCOUNT OPERATORS@EXAMPLE.TEST",
+        "kind": "group",
+        "resolved": true
+      },
+      "field": "IsACLProtected",
+      "value": true,
+      "evidence": {
+        "source_file": "sample_groups.json",
+        "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+        "field": "IsACLProtected"
+      }
+    },
+    {
+      "object": {
+        "id": "EXAMPLE.TEST-S-1-5-32-548",
+        "name": "ACCOUNT OPERATORS@EXAMPLE.TEST",
+        "kind": "group",
+        "resolved": true
+      },
+      "field": "Properties.domain",
+      "value": "EXAMPLE.TEST",
+      "evidence": {
+        "source_file": "sample_groups.json",
+        "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+        "field": "Properties.domain"
+      }
+    },
+    {
+      "object": {
+        "id": "EXAMPLE.TEST-S-1-5-32-548",
+        "name": "ACCOUNT OPERATORS@EXAMPLE.TEST",
+        "kind": "group",
+        "resolved": true
+      },
+      "field": "Properties.domainsid",
+      "value": "S-1-5-21-10-20-30",
+      "evidence": {
+        "source_file": "sample_groups.json",
+        "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+        "field": "Properties.domainsid"
+      }
+    },
+    {
+      "object": {
+        "id": "EXAMPLE.TEST-S-1-5-32-548",
+        "name": "ACCOUNT OPERATORS@EXAMPLE.TEST",
+        "kind": "group",
+        "resolved": true
+      },
+      "field": "Properties.distinguishedname",
+      "value": "CN=ACCOUNT OPERATORS,CN=BUILTIN,DC=EXAMPLE,DC=TEST",
+      "evidence": {
+        "source_file": "sample_groups.json",
+        "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+        "field": "Properties.distinguishedname"
+      }
+    },
+    {
+      "object": {
+        "id": "EXAMPLE.TEST-S-1-5-32-548",
+        "name": "ACCOUNT OPERATORS@EXAMPLE.TEST",
+        "kind": "group",
+        "resolved": true
+      },
+      "field": "Properties.whencreated",
+      "value": 1234,
+      "evidence": {
+        "source_file": "sample_groups.json",
+        "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+        "field": "Properties.whencreated"
+      }
+    },
+    {
+      "object": {
+        "id": "EXAMPLE.TEST-S-1-5-32-548",
+        "name": "ACCOUNT OPERATORS@EXAMPLE.TEST",
+        "kind": "group",
+        "resolved": true
+      },
+      "field": "Properties.isaclprotected",
+      "value": true,
+      "evidence": {
+        "source_file": "sample_groups.json",
+        "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+        "field": "Properties.isaclprotected"
+      }
+    },
+    {
+      "object": {
+        "id": "EXAMPLE.TEST-S-1-5-32-548",
+        "name": "ACCOUNT OPERATORS@EXAMPLE.TEST",
+        "kind": "group",
+        "resolved": true
+      },
+      "field": "Properties.highvalue",
+      "value": true,
+      "evidence": {
+        "source_file": "sample_groups.json",
+        "object_id": "EXAMPLE.TEST-S-1-5-32-548",
+        "field": "Properties.highvalue"
+      }
+    }
+  ]
+}

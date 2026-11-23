@@ -1,0 +1,1 @@
+input/bad_users.json: invalid JSON at line 1, column 2

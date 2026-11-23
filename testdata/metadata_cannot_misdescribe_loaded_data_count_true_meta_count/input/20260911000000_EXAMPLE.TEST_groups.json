@@ -1,0 +1,1 @@
+{"data": [{"ObjectIdentifier": "S-1-5-21-10-20-30-1600", "Properties": {"name": "APP-READERS@EXAMPLE.TEST", "samaccountname": "APP-READERS"}, "Members": [{"ObjectIdentifier": "S-1-5-21-10-20-30-1002", "ObjectType": "User"}], "Aces": []}], "meta": {"methods": 0, "type": "groups", "count": 1, "version": 6, "collectorversion": "RustHound-CE v2.5.12"}}

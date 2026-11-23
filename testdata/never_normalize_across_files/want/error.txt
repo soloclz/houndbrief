@@ -1,0 +1,1 @@
+duplicate ObjectIdentifier EXAMPLE.TEST-S-1-5-32-548 in input/other_groups.json (groups) and input/sample_groups.json (groups); do not mix collection snapshots

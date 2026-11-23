@@ -1,0 +1,1138 @@
+{
+  "collection": {
+    "users": 0,
+    "groups": 0,
+    "computers": 0,
+    "local_collections": {
+      "AdminTo": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 0
+      },
+      "CanRDP": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 0
+      },
+      "CanPSRemote": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 0
+      },
+      "ExecuteDCOM": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 0
+      }
+    },
+    "files": {
+      "enterprisecas": 1,
+      "rootcas": 1,
+      "aiacas": 1,
+      "ntauthstores": 1,
+      "certtemplates": 1,
+      "issuancepolicies": 1
+    },
+    "metadata": {},
+    "unhandled_files": []
+  },
+  "analysis": {
+    "scope": {
+      "path_edges": [
+        "ACL object control",
+        "group membership"
+      ],
+      "separate_findings": [
+        "Kerberoast",
+        "AS-REP roast",
+        "delegation",
+        "DCSync",
+        "local admin and remote access",
+        "conditional routes with host/account/object states",
+        "sessions, SID history, user rights, policy scope, and AD CS conditions"
+      ],
+      "not_modeled": [
+        "domain/forest trust traversal",
+        "effective GPO application (candidate scope is reported separately)",
+        "verified AD CS certificate attack paths (recorded conditions are reported separately)",
+        "live session validity and credential availability",
+        "effective user rights and SID-filtering decisions",
+        "edge exploitation preconditions",
+        "effective access checks (deny ACEs and token restrictions)",
+        "Entra ID and hybrid identity"
+      ]
+    },
+    "warnings": [
+      "users collection is missing or empty; roast and user-path results are incomplete",
+      "groups collection is missing or empty; membership paths are incomplete",
+      "domains collection is missing or empty; DCSync detection is unavailable",
+      "computers collection is missing or empty; local/remote access cannot be assessed"
+    ]
+  },
+  "property_clues": [],
+  "kerberoastable": [],
+  "asreproastable": [],
+  "delegation": {
+    "unconstrained": [],
+    "constrained": [],
+    "rbcd": []
+  },
+  "domain_controllers": [],
+  "trusts": [],
+  "admin_group_sids": [],
+  "dcsync": [],
+  "dcsync_findings": [],
+  "high_value_groups": [],
+  "account_settings": [],
+  "account_findings": [],
+  "replication_aces": [],
+  "recorded_edges": [],
+  "targets": [],
+  "reachers": [],
+  "da_reachers": [],
+  "conditional_reachers": [],
+  "conditional_da_reachers": [],
+  "deleted_reachers": [],
+  "deleted_da_reachers": [],
+  "deleted_domain_grants": [],
+  "extended": {
+    "access": [],
+    "sessions": [],
+    "sid-history": [],
+    "user-rights": [],
+    "policy": {
+      "links": [],
+      "effects": [],
+      "changes": [],
+      "issues": []
+    },
+    "adcs": {
+      "principal": null,
+      "objects": [
+        {
+          "object": {
+            "id": "ENTERPRISECAS",
+            "name": "enterprisecas",
+            "kind": "enterpriseca",
+            "resolved": true
+          },
+          "properties": {
+            "name": "enterprisecas"
+          },
+          "grants": [],
+          "evidence": {
+            "source_file": "t_enterprisecas.json",
+            "object_id": "ENTERPRISECAS",
+            "field": "$"
+          }
+        },
+        {
+          "object": {
+            "id": "ROOTCAS",
+            "name": "rootcas",
+            "kind": "rootca",
+            "resolved": true
+          },
+          "properties": {
+            "name": "rootcas"
+          },
+          "grants": [],
+          "evidence": {
+            "source_file": "t_rootcas.json",
+            "object_id": "ROOTCAS",
+            "field": "$"
+          }
+        },
+        {
+          "object": {
+            "id": "AIACAS",
+            "name": "aiacas",
+            "kind": "aiaca",
+            "resolved": true
+          },
+          "properties": {
+            "name": "aiacas"
+          },
+          "grants": [],
+          "evidence": {
+            "source_file": "t_aiacas.json",
+            "object_id": "AIACAS",
+            "field": "$"
+          }
+        },
+        {
+          "object": {
+            "id": "NTAUTHSTORES",
+            "name": "ntauthstores",
+            "kind": "ntauthstore",
+            "resolved": true
+          },
+          "properties": {
+            "name": "ntauthstores"
+          },
+          "grants": [],
+          "evidence": {
+            "source_file": "t_ntauthstores.json",
+            "object_id": "NTAUTHSTORES",
+            "field": "$"
+          }
+        },
+        {
+          "object": {
+            "id": "CERTTEMPLATES",
+            "name": "certtemplates",
+            "kind": "certtemplate",
+            "resolved": true
+          },
+          "properties": {
+            "name": "certtemplates"
+          },
+          "grants": [],
+          "evidence": {
+            "source_file": "t_certtemplates.json",
+            "object_id": "CERTTEMPLATES",
+            "field": "$"
+          }
+        },
+        {
+          "object": {
+            "id": "ISSUANCEPOLICIES",
+            "name": "issuancepolicies",
+            "kind": "issuancepolicy",
+            "resolved": true
+          },
+          "properties": {
+            "name": "issuancepolicies"
+          },
+          "grants": [],
+          "evidence": {
+            "source_file": "t_issuancepolicies.json",
+            "object_id": "ISSUANCEPOLICIES",
+            "field": "$"
+          }
+        }
+      ],
+      "cas": [
+        {
+          "ca": {
+            "id": "ENTERPRISECAS",
+            "name": "enterprisecas",
+            "kind": "enterpriseca",
+            "resolved": true
+          },
+          "hosting_computer": {
+            "id": null,
+            "name": null,
+            "kind": "?",
+            "resolved": false
+          },
+          "ntauth_thumbprint_matches": [],
+          "chain_matches": [],
+          "registry": null,
+          "http_endpoints": null,
+          "grants": [],
+          "evidence": {
+            "source_file": "t_enterprisecas.json",
+            "object_id": "ENTERPRISECAS",
+            "field": "$"
+          },
+          "esc_assessment": [
+            {
+              "esc": "ESC6",
+              "object": {
+                "id": "ENTERPRISECAS",
+                "name": "enterprisecas",
+                "kind": "enterpriseca",
+                "resolved": true
+              },
+              "state": "unknown",
+              "checks": {
+                "actor_can_enroll": null,
+                "user_specified_san": null
+              },
+              "evidence": {
+                "source_file": "t_enterprisecas.json",
+                "object_id": "ENTERPRISECAS",
+                "field": "$"
+              }
+            },
+            {
+              "esc": "ESC7",
+              "object": {
+                "id": "ENTERPRISECAS",
+                "name": "enterprisecas",
+                "kind": "enterpriseca",
+                "resolved": true
+              },
+              "state": "unknown",
+              "checks": {
+                "actor_has_ca_role": null
+              },
+              "evidence": {
+                "source_file": "t_enterprisecas.json",
+                "object_id": "ENTERPRISECAS",
+                "field": "$"
+              }
+            },
+            {
+              "esc": "ESC8",
+              "object": {
+                "id": "ENTERPRISECAS",
+                "name": "enterprisecas",
+                "kind": "enterpriseca",
+                "resolved": true
+              },
+              "state": "unknown",
+              "checks": {
+                "endpoint_collection": null,
+                "relay_exposure": null
+              },
+              "evidence": {
+                "source_file": "t_enterprisecas.json",
+                "object_id": "ENTERPRISECAS",
+                "field": "$"
+              }
+            },
+            {
+              "esc": "ESC11",
+              "object": {
+                "id": "ENTERPRISECAS",
+                "name": "enterprisecas",
+                "kind": "enterpriseca",
+                "resolved": true
+              },
+              "state": "not-observable",
+              "checks": {
+                "actor_can_enroll": null,
+                "encryption_not_enforced": null
+              },
+              "evidence": {
+                "source_file": "t_enterprisecas.json",
+                "object_id": "ENTERPRISECAS",
+                "field": "$"
+              }
+            },
+            {
+              "esc": "ESC16",
+              "object": {
+                "id": "ENTERPRISECAS",
+                "name": "enterprisecas",
+                "kind": "enterpriseca",
+                "resolved": true
+              },
+              "state": "not-observable",
+              "checks": {
+                "actor_can_enroll": null,
+                "sid_extension_disabled": null
+              },
+              "evidence": {
+                "source_file": "t_enterprisecas.json",
+                "object_id": "ENTERPRISECAS",
+                "field": "$"
+              }
+            }
+          ]
+        }
+      ],
+      "templates": [
+        {
+          "template": {
+            "id": "CERTTEMPLATES",
+            "name": "certtemplates",
+            "kind": "certtemplate",
+            "resolved": true
+          },
+          "settings": {},
+          "esc1_template_checks": {
+            "authentication_enabled": null,
+            "enrollee_supplies_subject": null,
+            "no_manager_approval": null,
+            "no_authorized_signatures": null
+          },
+          "esc1_template_state": "unknown",
+          "publication_count": 0,
+          "grants": [],
+          "enrollment": [],
+          "clues": [],
+          "esc_assessment": [
+            {
+              "esc": "ESC1",
+              "object": {
+                "id": "CERTTEMPLATES",
+                "name": "certtemplates",
+                "kind": "certtemplate",
+                "resolved": true
+              },
+              "state": "not-matched",
+              "checks": {
+                "published": false,
+                "actor_can_enroll": null,
+                "no_manager_approval": null,
+                "no_authorized_signatures": null,
+                "enrollee_supplies_subject": null,
+                "client_authentication": null
+              },
+              "evidence": null
+            },
+            {
+              "esc": "ESC2",
+              "object": {
+                "id": "CERTTEMPLATES",
+                "name": "certtemplates",
+                "kind": "certtemplate",
+                "resolved": true
+              },
+              "state": "not-matched",
+              "checks": {
+                "published": false,
+                "actor_can_enroll": null,
+                "no_manager_approval": null,
+                "no_authorized_signatures": null,
+                "any_purpose_or_no_eku": null
+              },
+              "evidence": null
+            },
+            {
+              "esc": "ESC3",
+              "object": {
+                "id": "CERTTEMPLATES",
+                "name": "certtemplates",
+                "kind": "certtemplate",
+                "resolved": true
+              },
+              "state": "not-matched",
+              "checks": {
+                "published": false,
+                "actor_can_enroll": null,
+                "no_manager_approval": null,
+                "no_authorized_signatures": null,
+                "enrollment_agent": null
+              },
+              "evidence": null
+            },
+            {
+              "esc": "ESC4",
+              "object": {
+                "id": "CERTTEMPLATES",
+                "name": "certtemplates",
+                "kind": "certtemplate",
+                "resolved": true
+              },
+              "state": "unknown",
+              "checks": {
+                "actor_has_template_control": null
+              },
+              "evidence": null
+            },
+            {
+              "esc": "ESC9",
+              "object": {
+                "id": "CERTTEMPLATES",
+                "name": "certtemplates",
+                "kind": "certtemplate",
+                "resolved": true
+              },
+              "state": "not-matched",
+              "checks": {
+                "published": false,
+                "actor_can_enroll": null,
+                "no_manager_approval": null,
+                "no_authorized_signatures": null,
+                "client_authentication": null,
+                "no_security_extension": null
+              },
+              "evidence": null
+            },
+            {
+              "esc": "ESC13",
+              "object": {
+                "id": "CERTTEMPLATES",
+                "name": "certtemplates",
+                "kind": "certtemplate",
+                "resolved": true
+              },
+              "state": "not-matched",
+              "checks": {
+                "published": false,
+                "actor_can_enroll": null,
+                "no_manager_approval": null,
+                "no_authorized_signatures": null,
+                "client_authentication": null,
+                "issuance_policy_linked_group": false
+              },
+              "evidence": null
+            },
+            {
+              "esc": "ESC15",
+              "object": {
+                "id": "CERTTEMPLATES",
+                "name": "certtemplates",
+                "kind": "certtemplate",
+                "resolved": true
+              },
+              "state": "not-matched",
+              "checks": {
+                "published": false,
+                "actor_can_enroll": null,
+                "no_manager_approval": null,
+                "no_authorized_signatures": null,
+                "enrollee_supplies_subject": null,
+                "schema_version_1": null
+              },
+              "evidence": null
+            },
+            {
+              "esc": "ESC17",
+              "object": {
+                "id": "CERTTEMPLATES",
+                "name": "certtemplates",
+                "kind": "certtemplate",
+                "resolved": true
+              },
+              "state": "not-matched",
+              "checks": {
+                "published": false,
+                "actor_can_enroll": null,
+                "no_manager_approval": null,
+                "no_authorized_signatures": null,
+                "enrollee_supplies_subject": null,
+                "server_authentication": null
+              },
+              "evidence": null
+            }
+          ],
+          "issuance_policy_links": [],
+          "evidence": {
+            "source_file": "t_certtemplates.json",
+            "object_id": "CERTTEMPLATES",
+            "field": "Properties"
+          },
+          "requires": [
+            "CA service grants and current publication",
+            "NTAuth and certificate-chain trust in the relevant forest",
+            "certificate mapping, CA policy, issuance and authentication verification"
+          ]
+        }
+      ],
+      "publications": [],
+      "issuance_policies": [
+        {
+          "policy": {
+            "id": "ISSUANCEPOLICIES",
+            "name": "issuancepolicies",
+            "kind": "issuancepolicy",
+            "resolved": true
+          },
+          "oid": null,
+          "group": {
+            "id": null,
+            "name": null,
+            "kind": "?",
+            "resolved": false
+          },
+          "evidence": {
+            "source_file": "t_issuancepolicies.json",
+            "object_id": "ISSUANCEPOLICIES",
+            "field": "GroupLink"
+          }
+        }
+      ],
+      "esc_summary": [
+        {
+          "esc": "ESC1",
+          "state": "not-matched",
+          "candidates": [],
+          "method": "published template + actor enrollment + no approval/signatures + supplied subject + client authentication",
+          "verify": "verify issued subject/SID extension and certificate authentication"
+        },
+        {
+          "esc": "ESC2",
+          "state": "not-matched",
+          "candidates": [],
+          "method": "published/enrollable template with Any Purpose or no effective EKU restriction",
+          "verify": "verify certificate constraints and a separate target template when using an enrollment agent"
+        },
+        {
+          "esc": "ESC3",
+          "state": "not-matched",
+          "candidates": [],
+          "method": "published/enrollable Certificate Request Agent template",
+          "verify": "verify agent restrictions, target template and authorized-signature rules"
+        },
+        {
+          "esc": "ESC4",
+          "state": "unknown",
+          "candidates": [],
+          "method": "selected actor has dangerous control of a certificate template object",
+          "verify": "verify the specific writable attributes, publication and reversible change"
+        },
+        {
+          "esc": "ESC5",
+          "state": "unknown",
+          "candidates": [],
+          "method": "selected actor controls another PKI directory object",
+          "verify": "verify object-specific consequence; directory control is not CA service control"
+        },
+        {
+          "esc": "ESC6",
+          "state": "unknown",
+          "candidates": [],
+          "method": "CA accepts request SAN attributes and actor can enroll",
+          "verify": "verify CA disposition, an authentication template, issued SAN/SID and mapping"
+        },
+        {
+          "esc": "ESC7",
+          "state": "unknown",
+          "candidates": [],
+          "method": "selected actor has ManageCA or ManageCertificates in confirmed CA service security",
+          "verify": "verify effective CA role and the exact permitted operation"
+        },
+        {
+          "esc": "ESC8",
+          "state": "unknown",
+          "candidates": [],
+          "method": "HTTP Web Enrollment, or HTTPS Web Enrollment without verified channel binding",
+          "verify": "verify NTLM, EPA/channel binding, TLS topology and relay result"
+        },
+        {
+          "esc": "ESC9",
+          "state": "not-matched",
+          "candidates": [],
+          "method": "published/enrollable client-authentication template disables the SID security extension",
+          "verify": "verify issued certificate and current KDC/Schannel mapping enforcement"
+        },
+        {
+          "esc": "ESC10",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "weak certificate mapping configuration on the authentication target",
+          "verify": "not observable in BloodHound JSON; inspect KDC/Schannel configuration and effective updates"
+        },
+        {
+          "esc": "ESC11",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA does not enforce encrypted MS-ICPR requests",
+          "verify": "verify CA InterfaceFlags, RPC packet privacy, NTLM and relay result"
+        },
+        {
+          "esc": "ESC12",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA private key material can be obtained",
+          "verify": "not observable in BloodHound JSON; verify key location, protection and authorized backup access"
+        },
+        {
+          "esc": "ESC13",
+          "state": "not-matched",
+          "candidates": [],
+          "method": "published/enrollable client-authentication template links an issuance policy to a group, or actor controls its OID object",
+          "verify": "verify issued policy, AMA token group and resource access"
+        },
+        {
+          "esc": "ESC14",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "actor can create or modify a weak explicit certificate mapping",
+          "verify": "not safely observable from generic BloodHound ACEs; verify altSecurityIdentities and attribute-specific control"
+        },
+        {
+          "esc": "ESC15",
+          "state": "not-matched",
+          "candidates": [],
+          "method": "published/enrollable schema-v1 template lets the enrollee supply subject",
+          "verify": "verify CVE-2024-49019 patch state and issued application policies"
+        },
+        {
+          "esc": "ESC16",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA disables the SID security extension",
+          "verify": "verify DisableExtensionList, issued certificate and current KDC/Schannel mapping enforcement"
+        },
+        {
+          "esc": "ESC17",
+          "state": "not-matched",
+          "candidates": [],
+          "method": "published/enrollable server-authentication template lets the enrollee supply subject",
+          "verify": "verify service identity use, certificate contents and application validation"
+        }
+      ],
+      "esc_assessments": [
+        {
+          "esc": "ESC1",
+          "object": {
+            "id": "CERTTEMPLATES",
+            "name": "certtemplates",
+            "kind": "certtemplate",
+            "resolved": true
+          },
+          "state": "not-matched",
+          "checks": {
+            "published": false,
+            "actor_can_enroll": null,
+            "no_manager_approval": null,
+            "no_authorized_signatures": null,
+            "enrollee_supplies_subject": null,
+            "client_authentication": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC2",
+          "object": {
+            "id": "CERTTEMPLATES",
+            "name": "certtemplates",
+            "kind": "certtemplate",
+            "resolved": true
+          },
+          "state": "not-matched",
+          "checks": {
+            "published": false,
+            "actor_can_enroll": null,
+            "no_manager_approval": null,
+            "no_authorized_signatures": null,
+            "any_purpose_or_no_eku": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC3",
+          "object": {
+            "id": "CERTTEMPLATES",
+            "name": "certtemplates",
+            "kind": "certtemplate",
+            "resolved": true
+          },
+          "state": "not-matched",
+          "checks": {
+            "published": false,
+            "actor_can_enroll": null,
+            "no_manager_approval": null,
+            "no_authorized_signatures": null,
+            "enrollment_agent": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC4",
+          "object": {
+            "id": "CERTTEMPLATES",
+            "name": "certtemplates",
+            "kind": "certtemplate",
+            "resolved": true
+          },
+          "state": "unknown",
+          "checks": {
+            "actor_has_template_control": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC9",
+          "object": {
+            "id": "CERTTEMPLATES",
+            "name": "certtemplates",
+            "kind": "certtemplate",
+            "resolved": true
+          },
+          "state": "not-matched",
+          "checks": {
+            "published": false,
+            "actor_can_enroll": null,
+            "no_manager_approval": null,
+            "no_authorized_signatures": null,
+            "client_authentication": null,
+            "no_security_extension": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC13",
+          "object": {
+            "id": "CERTTEMPLATES",
+            "name": "certtemplates",
+            "kind": "certtemplate",
+            "resolved": true
+          },
+          "state": "not-matched",
+          "checks": {
+            "published": false,
+            "actor_can_enroll": null,
+            "no_manager_approval": null,
+            "no_authorized_signatures": null,
+            "client_authentication": null,
+            "issuance_policy_linked_group": false
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC15",
+          "object": {
+            "id": "CERTTEMPLATES",
+            "name": "certtemplates",
+            "kind": "certtemplate",
+            "resolved": true
+          },
+          "state": "not-matched",
+          "checks": {
+            "published": false,
+            "actor_can_enroll": null,
+            "no_manager_approval": null,
+            "no_authorized_signatures": null,
+            "enrollee_supplies_subject": null,
+            "schema_version_1": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC17",
+          "object": {
+            "id": "CERTTEMPLATES",
+            "name": "certtemplates",
+            "kind": "certtemplate",
+            "resolved": true
+          },
+          "state": "not-matched",
+          "checks": {
+            "published": false,
+            "actor_can_enroll": null,
+            "no_manager_approval": null,
+            "no_authorized_signatures": null,
+            "enrollee_supplies_subject": null,
+            "server_authentication": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC6",
+          "object": {
+            "id": "ENTERPRISECAS",
+            "name": "enterprisecas",
+            "kind": "enterpriseca",
+            "resolved": true
+          },
+          "state": "unknown",
+          "checks": {
+            "actor_can_enroll": null,
+            "user_specified_san": null
+          },
+          "evidence": {
+            "source_file": "t_enterprisecas.json",
+            "object_id": "ENTERPRISECAS",
+            "field": "$"
+          }
+        },
+        {
+          "esc": "ESC7",
+          "object": {
+            "id": "ENTERPRISECAS",
+            "name": "enterprisecas",
+            "kind": "enterpriseca",
+            "resolved": true
+          },
+          "state": "unknown",
+          "checks": {
+            "actor_has_ca_role": null
+          },
+          "evidence": {
+            "source_file": "t_enterprisecas.json",
+            "object_id": "ENTERPRISECAS",
+            "field": "$"
+          }
+        },
+        {
+          "esc": "ESC8",
+          "object": {
+            "id": "ENTERPRISECAS",
+            "name": "enterprisecas",
+            "kind": "enterpriseca",
+            "resolved": true
+          },
+          "state": "unknown",
+          "checks": {
+            "endpoint_collection": null,
+            "relay_exposure": null
+          },
+          "evidence": {
+            "source_file": "t_enterprisecas.json",
+            "object_id": "ENTERPRISECAS",
+            "field": "$"
+          }
+        },
+        {
+          "esc": "ESC11",
+          "object": {
+            "id": "ENTERPRISECAS",
+            "name": "enterprisecas",
+            "kind": "enterpriseca",
+            "resolved": true
+          },
+          "state": "not-observable",
+          "checks": {
+            "actor_can_enroll": null,
+            "encryption_not_enforced": null
+          },
+          "evidence": {
+            "source_file": "t_enterprisecas.json",
+            "object_id": "ENTERPRISECAS",
+            "field": "$"
+          }
+        },
+        {
+          "esc": "ESC16",
+          "object": {
+            "id": "ENTERPRISECAS",
+            "name": "enterprisecas",
+            "kind": "enterpriseca",
+            "resolved": true
+          },
+          "state": "not-observable",
+          "checks": {
+            "actor_can_enroll": null,
+            "sid_extension_disabled": null
+          },
+          "evidence": {
+            "source_file": "t_enterprisecas.json",
+            "object_id": "ENTERPRISECAS",
+            "field": "$"
+          }
+        },
+        {
+          "esc": "ESC5",
+          "object": {
+            "id": "(PKI objects)",
+            "name": "(PKI objects)"
+          },
+          "state": "unknown",
+          "checks": {
+            "actor_has_pki_object_control": null
+          },
+          "evidence": null,
+          "matches": []
+        },
+        {
+          "esc": "ESC10",
+          "object": {
+            "id": "(external state)",
+            "name": "(external state)"
+          },
+          "state": "not-observable",
+          "checks": {
+            "observable_in_collection": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC12",
+          "object": {
+            "id": "(external state)",
+            "name": "(external state)"
+          },
+          "state": "not-observable",
+          "checks": {
+            "observable_in_collection": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC14",
+          "object": {
+            "id": "(external state)",
+            "name": "(external state)"
+          },
+          "state": "not-observable",
+          "checks": {
+            "observable_in_collection": null
+          },
+          "evidence": null
+        }
+      ],
+      "limitations": [
+        "Recorded grants exclude deny ACE/token evaluation; absent grants are not an effective denial.",
+        "Template checks are configuration matches, not verified ESC attack paths.",
+        "Collector default values are not independently verified CA observations; no certificate-chain validation.",
+        "not-observable means the BloodHound collection lacks a required data source; it is not a negative finding."
+      ]
+    },
+    "coverage": {
+      "fields": [
+        {
+          "kind": "aiaca",
+          "field": "ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_aiacas.json",
+              "object_id": "AIACAS",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "aiaca",
+          "field": "Properties.name",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "adcs properties",
+          "examples": [
+            {
+              "source_file": "t_aiacas.json",
+              "object_id": "AIACAS",
+              "field": "Properties.name"
+            }
+          ]
+        },
+        {
+          "kind": "certtemplate",
+          "field": "ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_certtemplates.json",
+              "object_id": "CERTTEMPLATES",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "certtemplate",
+          "field": "Properties.name",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "adcs properties",
+          "examples": [
+            {
+              "source_file": "t_certtemplates.json",
+              "object_id": "CERTTEMPLATES",
+              "field": "Properties.name"
+            }
+          ]
+        },
+        {
+          "kind": "enterpriseca",
+          "field": "ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_enterprisecas.json",
+              "object_id": "ENTERPRISECAS",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "enterpriseca",
+          "field": "Properties.name",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "adcs properties",
+          "examples": [
+            {
+              "source_file": "t_enterprisecas.json",
+              "object_id": "ENTERPRISECAS",
+              "field": "Properties.name"
+            }
+          ]
+        },
+        {
+          "kind": "issuancepolicy",
+          "field": "ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_issuancepolicies.json",
+              "object_id": "ISSUANCEPOLICIES",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "issuancepolicy",
+          "field": "Properties.name",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "adcs properties",
+          "examples": [
+            {
+              "source_file": "t_issuancepolicies.json",
+              "object_id": "ISSUANCEPOLICIES",
+              "field": "Properties.name"
+            }
+          ]
+        },
+        {
+          "kind": "ntauthstore",
+          "field": "ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_ntauthstores.json",
+              "object_id": "NTAUTHSTORES",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "ntauthstore",
+          "field": "Properties.name",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "adcs properties",
+          "examples": [
+            {
+              "source_file": "t_ntauthstores.json",
+              "object_id": "NTAUTHSTORES",
+              "field": "Properties.name"
+            }
+          ]
+        },
+        {
+          "kind": "rootca",
+          "field": "ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_rootcas.json",
+              "object_id": "ROOTCAS",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "rootca",
+          "field": "Properties.name",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "adcs properties",
+          "examples": [
+            {
+              "source_file": "t_rootcas.json",
+              "object_id": "ROOTCAS",
+              "field": "Properties.name"
+            }
+          ]
+        }
+      ],
+      "unhandled_files": [],
+      "unmodeled_ace_rights": [],
+      "limitations": [
+        "query-outlet identifies a known field shape with a dedicated outlet, not a verified effective-access conclusion.",
+        "raw-only fields remain available through object; counts describe only loaded input."
+      ]
+    }
+  },
+  "raw_observations": []
+}

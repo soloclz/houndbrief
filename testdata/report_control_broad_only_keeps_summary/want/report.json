@@ -1,0 +1,1474 @@
+{
+  "collection": {
+    "users": 51,
+    "groups": 1,
+    "computers": 0,
+    "local_collections": {
+      "AdminTo": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 0
+      },
+      "CanRDP": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 0
+      },
+      "CanPSRemote": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 0
+      },
+      "ExecuteDCOM": {
+        "attempted": 0,
+        "answered": 0,
+        "total": 0
+      }
+    },
+    "files": {
+      "users": 1,
+      "groups": 1
+    },
+    "metadata": {},
+    "unhandled_files": []
+  },
+  "analysis": {
+    "scope": {
+      "path_edges": [
+        "ACL object control",
+        "group membership"
+      ],
+      "separate_findings": [
+        "Kerberoast",
+        "AS-REP roast",
+        "delegation",
+        "DCSync",
+        "local admin and remote access",
+        "conditional routes with host/account/object states",
+        "sessions, SID history, user rights, policy scope, and AD CS conditions"
+      ],
+      "not_modeled": [
+        "domain/forest trust traversal",
+        "effective GPO application (candidate scope is reported separately)",
+        "verified AD CS certificate attack paths (recorded conditions are reported separately)",
+        "live session validity and credential availability",
+        "effective user rights and SID-filtering decisions",
+        "edge exploitation preconditions",
+        "effective access checks (deny ACEs and token restrictions)",
+        "Entra ID and hybrid identity"
+      ]
+    },
+    "warnings": [
+      "domains collection is missing or empty; DCSync detection is unavailable",
+      "computers collection is missing or empty; local/remote access cannot be assessed"
+    ]
+  },
+  "property_clues": [],
+  "kerberoastable": [],
+  "asreproastable": [],
+  "delegation": {
+    "unconstrained": [],
+    "constrained": [],
+    "rbcd": []
+  },
+  "domain_controllers": [],
+  "trusts": [],
+  "admin_group_sids": [],
+  "dcsync": [],
+  "dcsync_findings": [],
+  "high_value_groups": [],
+  "account_settings": [],
+  "account_findings": [],
+  "replication_aces": [],
+  "recorded_edges": [
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3000",
+      "to": "noise00",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3000",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3001",
+      "to": "noise01",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3001",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3002",
+      "to": "noise02",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3002",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3003",
+      "to": "noise03",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3003",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3004",
+      "to": "noise04",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3004",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3005",
+      "to": "noise05",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3005",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3006",
+      "to": "noise06",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3006",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3007",
+      "to": "noise07",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3007",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3008",
+      "to": "noise08",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3008",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3009",
+      "to": "noise09",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3009",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3010",
+      "to": "noise10",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3010",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3011",
+      "to": "noise11",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3011",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3012",
+      "to": "noise12",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3012",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3013",
+      "to": "noise13",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3013",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3014",
+      "to": "noise14",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3014",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3015",
+      "to": "noise15",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3015",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3016",
+      "to": "noise16",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3016",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3017",
+      "to": "noise17",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3017",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3018",
+      "to": "noise18",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3018",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3019",
+      "to": "noise19",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3019",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3020",
+      "to": "noise20",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3020",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3021",
+      "to": "noise21",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3021",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3022",
+      "to": "noise22",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3022",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3023",
+      "to": "noise23",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3023",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3024",
+      "to": "noise24",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3024",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3025",
+      "to": "noise25",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3025",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3026",
+      "to": "noise26",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3026",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3027",
+      "to": "noise27",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3027",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3028",
+      "to": "noise28",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3028",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3029",
+      "to": "noise29",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3029",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3030",
+      "to": "noise30",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3030",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3031",
+      "to": "noise31",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3031",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3032",
+      "to": "noise32",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3032",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3033",
+      "to": "noise33",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3033",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3034",
+      "to": "noise34",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3034",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3035",
+      "to": "noise35",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3035",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3036",
+      "to": "noise36",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3036",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3037",
+      "to": "noise37",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3037",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3038",
+      "to": "noise38",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3038",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3039",
+      "to": "noise39",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3039",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3040",
+      "to": "noise40",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3040",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3041",
+      "to": "noise41",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3041",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3042",
+      "to": "noise42",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3042",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3043",
+      "to": "noise43",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3043",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3044",
+      "to": "noise44",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3044",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3045",
+      "to": "noise45",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3045",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3046",
+      "to": "noise46",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3046",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3047",
+      "to": "noise47",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3047",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3048",
+      "to": "noise48",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3048",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3049",
+      "to": "noise49",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3049",
+          "field": "Aces[0]"
+        }
+      ]
+    },
+    {
+      "from_id": "S-1-5-21-1-1-1-1704",
+      "from": "Broad Grant",
+      "from_kind": "group",
+      "to_id": "S-1-5-21-1-1-1-3050",
+      "to": "noise50",
+      "to_kind": "user",
+      "from_resolved": true,
+      "to_resolved": true,
+      "from_deleted": false,
+      "to_deleted": false,
+      "edge": "GenericWrite",
+      "evidence": [
+        {
+          "source_file": "t_users.json",
+          "object_id": "S-1-5-21-1-1-1-3050",
+          "field": "Aces[0]"
+        }
+      ]
+    }
+  ],
+  "targets": [],
+  "reachers": [],
+  "da_reachers": [],
+  "conditional_reachers": [],
+  "conditional_da_reachers": [],
+  "deleted_reachers": [],
+  "deleted_da_reachers": [],
+  "deleted_domain_grants": [],
+  "extended": {
+    "access": [],
+    "sessions": [],
+    "sid-history": [],
+    "user-rights": [],
+    "policy": {
+      "links": [],
+      "effects": [],
+      "changes": [],
+      "issues": []
+    },
+    "adcs": {
+      "principal": null,
+      "objects": [],
+      "cas": [],
+      "templates": [],
+      "publications": [],
+      "issuance_policies": [],
+      "esc_summary": [
+        {
+          "esc": "ESC1",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published template + actor enrollment + no approval/signatures + supplied subject + client authentication",
+          "verify": "verify issued subject/SID extension and certificate authentication"
+        },
+        {
+          "esc": "ESC2",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable template with Any Purpose or no effective EKU restriction",
+          "verify": "verify certificate constraints and a separate target template when using an enrollment agent"
+        },
+        {
+          "esc": "ESC3",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable Certificate Request Agent template",
+          "verify": "verify agent restrictions, target template and authorized-signature rules"
+        },
+        {
+          "esc": "ESC4",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "selected actor has dangerous control of a certificate template object",
+          "verify": "verify the specific writable attributes, publication and reversible change"
+        },
+        {
+          "esc": "ESC5",
+          "state": "unknown",
+          "candidates": [],
+          "method": "selected actor controls another PKI directory object",
+          "verify": "verify object-specific consequence; directory control is not CA service control"
+        },
+        {
+          "esc": "ESC6",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA accepts request SAN attributes and actor can enroll",
+          "verify": "verify CA disposition, an authentication template, issued SAN/SID and mapping"
+        },
+        {
+          "esc": "ESC7",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "selected actor has ManageCA or ManageCertificates in confirmed CA service security",
+          "verify": "verify effective CA role and the exact permitted operation"
+        },
+        {
+          "esc": "ESC8",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "HTTP Web Enrollment, or HTTPS Web Enrollment without verified channel binding",
+          "verify": "verify NTLM, EPA/channel binding, TLS topology and relay result"
+        },
+        {
+          "esc": "ESC9",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable client-authentication template disables the SID security extension",
+          "verify": "verify issued certificate and current KDC/Schannel mapping enforcement"
+        },
+        {
+          "esc": "ESC10",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "weak certificate mapping configuration on the authentication target",
+          "verify": "not observable in BloodHound JSON; inspect KDC/Schannel configuration and effective updates"
+        },
+        {
+          "esc": "ESC11",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA does not enforce encrypted MS-ICPR requests",
+          "verify": "verify CA InterfaceFlags, RPC packet privacy, NTLM and relay result"
+        },
+        {
+          "esc": "ESC12",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA private key material can be obtained",
+          "verify": "not observable in BloodHound JSON; verify key location, protection and authorized backup access"
+        },
+        {
+          "esc": "ESC13",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable client-authentication template links an issuance policy to a group, or actor controls its OID object",
+          "verify": "verify issued policy, AMA token group and resource access"
+        },
+        {
+          "esc": "ESC14",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "actor can create or modify a weak explicit certificate mapping",
+          "verify": "not safely observable from generic BloodHound ACEs; verify altSecurityIdentities and attribute-specific control"
+        },
+        {
+          "esc": "ESC15",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable schema-v1 template lets the enrollee supply subject",
+          "verify": "verify CVE-2024-49019 patch state and issued application policies"
+        },
+        {
+          "esc": "ESC16",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "CA disables the SID security extension",
+          "verify": "verify DisableExtensionList, issued certificate and current KDC/Schannel mapping enforcement"
+        },
+        {
+          "esc": "ESC17",
+          "state": "not-observable",
+          "candidates": [],
+          "method": "published/enrollable server-authentication template lets the enrollee supply subject",
+          "verify": "verify service identity use, certificate contents and application validation"
+        }
+      ],
+      "esc_assessments": [
+        {
+          "esc": "ESC5",
+          "object": {
+            "id": "(PKI objects)",
+            "name": "(PKI objects)"
+          },
+          "state": "unknown",
+          "checks": {
+            "actor_has_pki_object_control": null
+          },
+          "evidence": null,
+          "matches": []
+        },
+        {
+          "esc": "ESC10",
+          "object": {
+            "id": "(external state)",
+            "name": "(external state)"
+          },
+          "state": "not-observable",
+          "checks": {
+            "observable_in_collection": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC12",
+          "object": {
+            "id": "(external state)",
+            "name": "(external state)"
+          },
+          "state": "not-observable",
+          "checks": {
+            "observable_in_collection": null
+          },
+          "evidence": null
+        },
+        {
+          "esc": "ESC14",
+          "object": {
+            "id": "(external state)",
+            "name": "(external state)"
+          },
+          "state": "not-observable",
+          "checks": {
+            "observable_in_collection": null
+          },
+          "evidence": null
+        }
+      ],
+      "limitations": [
+        "Recorded grants exclude deny ACE/token evaluation; absent grants are not an effective denial.",
+        "Template checks are configuration matches, not verified ESC attack paths.",
+        "Collector default values are not independently verified CA observations; no certificate-chain validation.",
+        "not-observable means the BloodHound collection lacks a required data source; it is not a negative finding."
+      ]
+    },
+    "coverage": {
+      "fields": [
+        {
+          "kind": "group",
+          "field": "Aces",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-1704",
+              "field": "Aces"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Members",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "membership",
+          "examples": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-1704",
+              "field": "Members"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-1704",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "group",
+          "field": "Properties.name",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_groups.json",
+              "object_id": "S-1-5-21-1-1-1-1704",
+              "field": "Properties.name"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "Aces[].PrincipalSID",
+          "object_count": 51,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-3000",
+              "field": "Aces[].PrincipalSID"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-3001",
+              "field": "Aces[].PrincipalSID"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-3002",
+              "field": "Aces[].PrincipalSID"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "Aces[].RightName",
+          "object_count": 51,
+          "status": "query-outlet",
+          "outlet": "ACL queries (selected RightName values)",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-3000",
+              "field": "Aces[].RightName"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-3001",
+              "field": "Aces[].RightName"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-3002",
+              "field": "Aces[].RightName"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "ObjectIdentifier",
+          "object_count": 51,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-3000",
+              "field": "ObjectIdentifier"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-3001",
+              "field": "ObjectIdentifier"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-3002",
+              "field": "ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "user",
+          "field": "Properties.samaccountname",
+          "object_count": 51,
+          "status": "query-outlet",
+          "outlet": "object index",
+          "examples": [
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-3000",
+              "field": "Properties.samaccountname"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-3001",
+              "field": "Properties.samaccountname"
+            },
+            {
+              "source_file": "t_users.json",
+              "object_id": "S-1-5-21-1-1-1-3002",
+              "field": "Properties.samaccountname"
+            }
+          ]
+        }
+      ],
+      "unhandled_files": [],
+      "unmodeled_ace_rights": [],
+      "limitations": [
+        "query-outlet identifies a known field shape with a dedicated outlet, not a verified effective-access conclusion.",
+        "raw-only fields remain available through object; counts describe only loaded input."
+      ]
+    }
+  },
+  "raw_observations": []
+}
