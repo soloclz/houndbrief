@@ -26,6 +26,26 @@ func TestParseArgs(t *testing.T) {
 		{"unknown flag after path", []string{"lab", "--bogus"}, config{}, "bogus"},
 		{"unknown format", []string{"--format", "html", "lab"}, config{}, "html"},
 		{"unknown flag", []string{"--bogus", "lab"}, config{}, "bogus"},
+
+		// M0.1 edge cases. "--" ends option parsing for the rest of the arguments.
+		{"double dash then path and option", []string{"--", "lab", "--format=json"}, config{}, "collection path"},
+		{"double dash after path", []string{"lab", "--", "--format=json"}, config{}, "collection path"},
+		{"second double dash is a path", []string{"lab", "--", "--"}, config{}, "collection path"},
+		{"double dash allows a dash path", []string{"--format", "md", "--", "-lab"}, config{path: "-lab", format: "md"}, ""},
+		// -o/--output needs a value; an option-like word is not a value, a lone "-" is.
+		// The error must say a file path is expected, not only echo the token.
+		{"short output before an option", []string{"lab", "-o", "--format=json"}, config{}, "file path"},
+		{"long output before an option", []string{"lab", "--output", "--format=md"}, config{}, "file path"},
+		{"output at the end", []string{"lab", "-o"}, config{}, "-o"},
+		{"output is a lone dash", []string{"-o", "-", "lab"}, config{path: "lab", format: "text", output: "-"}, ""},
+		// Any value starting with "-" (other than "-") is rejected, even with "="
+		// or when it looks like a negative number. Write such a file name as ./-name.
+		{"dash value with equals sign", []string{"lab", "--output=-out"}, config{}, "file path"},
+		{"dash value like a negative number", []string{"lab", "-o", "-1"}, config{}, "file path"},
+		{"dash file name through ./", []string{"-o", "./-out", "lab"}, config{path: "lab", format: "text", output: "./-out"}, ""},
+		// Every --format occurrence is checked; the last valid one wins.
+		{"invalid format then valid format", []string{"--format", "html", "lab", "--format", "json"}, config{}, "html"},
+		{"repeated valid format", []string{"--format", "md", "lab", "--format", "json"}, config{path: "lab", format: "json"}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

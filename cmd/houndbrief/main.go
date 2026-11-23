@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strings"
 )
 
 const usage = "usage: houndbrief [--format text|md|json] [-o FILE] <collection>"
@@ -19,12 +21,34 @@ type config struct {
 func parseArgs(args []string) (config, error) {
 	flagSet := flag.NewFlagSet("houndbrief", flag.ContinueOnError)
 	flagSet.SetOutput(io.Discard)
-	c := config{}
-	flagSet.StringVar(&c.format, "format", "text", "format: text|md|json")
-	flagSet.StringVar(&c.output, "o", "", "output path")
-	flagSet.StringVar(&c.output, "output", "", "output path")
+	c := config{format: "text"}
+	flagSet.Func("format", "output format: text|md|json", func(s string) error {
+		switch s {
+		case "text", "md", "json":
+		default:
+			return fmt.Errorf("unknown format %q (want text, md, or json)", s)
+		}
+		c.format = s
+		return nil
+	})
+	setOutput := func(s string) error {
+		if strings.HasPrefix(s, "-") && s != "-" {
+			return errors.New("expected a file path, got an option")
+		}
+		c.output = s
+		return nil
+	}
+	flagSet.Func("o", "output path", setOutput)
+	flagSet.Func("output", "output path", setOutput)
 
 	paths := []string{}
+	var after []string
+	index := slices.Index(args, "--")
+	if index >= 0 {
+		after = append(after, args[index+1:]...)
+		args = args[:index]
+	}
+
 	for {
 		if err := flagSet.Parse(args); err != nil {
 			return config{}, err
@@ -37,18 +61,14 @@ func parseArgs(args []string) (config, error) {
 		args = flagSet.Args()[1:]
 	}
 
+	paths = append(paths, after...)
+
 	if len(paths) == 0 {
 		return config{}, errors.New("missing collection path")
 	}
 
 	if len(paths) > 1 {
 		return config{}, fmt.Errorf("expected one collection path, got %d: %q", len(paths), paths)
-	}
-
-	switch c.format {
-	case "text", "md", "json":
-	default:
-		return config{}, fmt.Errorf("unknown format %q (want text, md, or json)", c.format)
 	}
 
 	c.path = paths[0]
