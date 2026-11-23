@@ -20,6 +20,10 @@ func TestParseArgs(t *testing.T) {
 		{"long output flag", []string{"--output", "out.txt", "lab"}, config{path: "lab", format: "text", output: "out.txt"}, ""},
 		{"no path", nil, config{}, "collection path"},
 		{"two paths", []string{"a", "b"}, config{}, "collection path"},
+		{"path before flags", []string{"lab", "--format", "md"}, config{path: "lab", format: "md"}, ""},
+		{"path between flags", []string{"-o", "out.md", "lab", "--format=json"}, config{path: "lab", format: "json", output: "out.md"}, ""},
+		{"two paths around a flag", []string{"a", "--format", "md", "b"}, config{}, "collection path"},
+		{"unknown flag after path", []string{"lab", "--bogus"}, config{}, "bogus"},
 		{"unknown format", []string{"--format", "html", "lab"}, config{}, "html"},
 		{"unknown flag", []string{"--bogus", "lab"}, config{}, "bogus"},
 	}
