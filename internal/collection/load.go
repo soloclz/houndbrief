@@ -2,6 +2,7 @@ package collection
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"slices"
 )
@@ -29,15 +30,23 @@ type Collection struct {
 	// Unhandled holds the paths of .json files that match no object type,
 	// as Find returns them.
 	Unhandled []string
+
+	// Objects holds the entries of all recognised files, in the order of
+	// Files and then of each file's data array.
+	Objects []Object
 }
 
 // Load finds the collection files in fsys with Find and decodes each of
-// them with Parse, in the order that Find returns them.
+// them with Parse, in the order that Find returns them. After decoding a
+// file, Load checks that each entry is a JSON object with a non-empty string
+// ObjectIdentifier, and adds the entries to Objects. It stops at the first
+// file that fails to decode or has a bad entry.
 //
 // Load returns ErrNoFiles if fsys has no recognised file, and ErrNoObjects
 // if no recognised file has an entry in its data array; objects in unhandled
-// files do not count. An error from Find, or from Parse for the first file
-// that fails, is returned as is.
+// files do not count. An error from Find or Parse is returned as is. An error
+// for a bad entry begins with the file's path and names the entry as data[i],
+// counting from 0.
 func Load(fsys fs.FS) (Collection, error) {
 	listing, err := Find(fsys)
 	if err != nil {
@@ -54,6 +63,12 @@ func Load(fsys fs.FS) (Collection, error) {
 		if err != nil {
 			return Collection{}, err
 		}
+		objects, err := buildObjects(file, env)
+		if err != nil {
+			return Collection{}, fmt.Errorf("%s: %w", file.Path, err)
+		}
+		collection.Objects = append(collection.Objects, objects...)
+
 		collection.Files = append(collection.Files, ParsedFile{File: file, Envelope: env})
 	}
 

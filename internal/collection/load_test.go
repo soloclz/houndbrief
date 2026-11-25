@@ -144,8 +144,8 @@ func TestLoadErrors(t *testing.T) {
 }
 
 // TestLoadMatchesOracle checks Load against the collection section of every
-// golden report.json: the files per type, the unhandled files and the
-// metadata per file.
+// golden report.json: the files per type, the unhandled files, the
+// metadata per file and the number of users and computers.
 func TestLoadMatchesOracle(t *testing.T) {
 	reports, err := filepath.Glob("../../testdata/*/want/report.json")
 	if err != nil {
@@ -163,6 +163,8 @@ func TestLoadMatchesOracle(t *testing.T) {
 			}
 			var report struct {
 				Collection struct {
+					Users     int                       `json:"users"`
+					Computers int                       `json:"computers"`
 					Files     map[string]int            `json:"files"`
 					Unhandled []string                  `json:"unhandled_files"`
 					Metadata  map[string]jsontext.Value `json:"metadata"`
@@ -194,6 +196,16 @@ func TestLoadMatchesOracle(t *testing.T) {
 				return sameJSON(t, g, string(w))
 			}) {
 				t.Errorf("metadata = %v, want %s", meta, report.Collection.Metadata)
+			}
+
+			// Groups are compared once RustHound placeholders are dropped.
+			objects := map[Type]int{}
+			for _, o := range got.Objects {
+				objects[o.Type]++
+			}
+			if objects["users"] != report.Collection.Users || objects["computers"] != report.Collection.Computers {
+				t.Errorf("objects = %d users and %d computers, want %d and %d",
+					objects["users"], objects["computers"], report.Collection.Users, report.Collection.Computers)
 			}
 		})
 	}
