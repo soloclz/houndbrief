@@ -119,6 +119,17 @@ func TestLoadErrors(t *testing.T) {
 			files: map[string]string{"t_users.json": `{"data":[]}`, "t_groups.json": `5`},
 			path:  "t_groups.json",
 		},
+		{
+			// Duplicates are checked when every file is loaded, so a bad
+			// file is reported even when an earlier file has a duplicate.
+			name: "a parse error comes before a duplicate",
+			files: map[string]string{
+				"t_users.json":  `[{"ObjectIdentifier":"S-1"},{"ObjectIdentifier":"S-1"}]`,
+				"t_groups.json": `{"data":[`,
+			},
+			path:   "t_groups.json",
+			syntax: true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -201,7 +212,8 @@ func (r oracleReport) dropped() (int, []string) {
 // golden report.json: the files per type, the unhandled files, the
 // metadata per file and the number of users, groups and computers. It also
 // checks Placeholders against the normalization warning in
-// analysis.warnings.
+// analysis.warnings. The cases in which bhq drops placeholders of an
+// unsupported RustHound-CE version must fail with a *DuplicateError.
 func TestLoadMatchesOracle(t *testing.T) {
 	reports, err := filepath.Glob("../../testdata/*/want/report.json")
 	if err != nil {
@@ -214,8 +226,19 @@ func TestLoadMatchesOracle(t *testing.T) {
 		caseDir := filepath.Dir(filepath.Dir(reportPath))
 		t.Run(filepath.Base(caseDir), func(t *testing.T) {
 			report := readOracleReport(t, reportPath)
+			wantDropped, wantIDs := report.dropped()
 
 			got, err := Load(os.DirFS(filepath.Join(caseDir, "input")))
+			if wantDropped > 0 && oracleLegacyRustHound(t, report.Collection.Metadata) {
+				// houndbrief does not support this RustHound-CE version. It
+				// keeps the placeholders that bhq dropped, and then rejects
+				// each one as a duplicate of its group.
+				var dup *DuplicateError
+				if !errors.As(err, &dup) || !slices.Contains(wantIDs, dup.First.ObjectIdentifier) || dup.First.Path != dup.Second.Path {
+					t.Fatalf("Load error = %v, want a *DuplicateError for one of %q within one file", err, wantIDs)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("Load unexpected error: %v", err)
 			}
@@ -239,13 +262,6 @@ func TestLoadMatchesOracle(t *testing.T) {
 				t.Errorf("metadata = %v, want %s", meta, report.Collection.Metadata)
 			}
 
-			wantDropped, wantIDs := report.dropped()
-			wantGroups := report.Collection.Groups
-			if wantDropped > 0 && oracleLegacyRustHound(t, report.Collection.Metadata) {
-				// houndbrief keeps the placeholders that bhq dropped.
-				wantGroups += wantDropped
-				wantDropped, wantIDs = 0, nil
-			}
 			var gotIDs []string
 			for _, o := range got.Placeholders {
 				gotIDs = append(gotIDs, o.ObjectIdentifier)
@@ -259,11 +275,11 @@ func TestLoadMatchesOracle(t *testing.T) {
 			for _, o := range got.Objects {
 				objects[o.Type]++
 			}
-			if objects["users"] != report.Collection.Users || objects["groups"] != wantGroups ||
+			if objects["users"] != report.Collection.Users || objects["groups"] != report.Collection.Groups ||
 				objects["computers"] != report.Collection.Computers {
 				t.Errorf("objects = %d users, %d groups and %d computers, want %d, %d and %d",
 					objects["users"], objects["groups"], objects["computers"],
-					report.Collection.Users, wantGroups, report.Collection.Computers)
+					report.Collection.Users, report.Collection.Groups, report.Collection.Computers)
 			}
 		})
 	}
@@ -310,10 +326,15 @@ func oracleLegacyRustHound(t *testing.T, metadata map[string]jsontext.Value) boo
 	return false
 }
 
+// oracleDuplicate matches a bhq error.txt message for a duplicate
+// ObjectIdentifier and captures the identifier and the paths of the two
+// files, relative to the collection.
+var oracleDuplicate = regexp.MustCompile(`^duplicate ObjectIdentifier (\S+) in input/(.+?) \([a-z]+\) and input/(.+?) \([a-z]+\); `)
+
 // TestLoadRejectsOracle checks that Load rejects every golden case whose
-// error.txt reports a reason in scope for M1.3: a bad envelope (invalid
-// JSON or a bad meta field) or a collection with no objects. Rejections for
-// bad entries and duplicate identifiers come in M2.
+// error.txt reports a reason in scope: a bad envelope (invalid JSON or a bad
+// meta field), a collection with no objects, or a duplicate ObjectIdentifier.
+// Rejections for bad entries come in later milestones.
 func TestLoadRejectsOracle(t *testing.T) {
 	errorFiles, err := filepath.Glob("../../testdata/*/want/error.txt")
 	if err != nil {
@@ -334,6 +355,8 @@ func TestLoadRejectsOracle(t *testing.T) {
 			want = ErrNoFiles
 		case oracleParseError.MatchString(msg):
 			// want stays nil: the cause is a Parse error, checked in TestParseRejectsOracle.
+		case oracleDuplicate.MatchString(msg):
+			// want stays nil: the error is checked below.
 		default:
 			continue
 		}
@@ -349,6 +372,16 @@ func TestLoadRejectsOracle(t *testing.T) {
 			}
 			if m := oracleParseError.FindStringSubmatch(msg); m != nil && !strings.Contains(err.Error(), m[1]) {
 				t.Errorf("Load error = %q, want it to contain %q", err, m[1])
+			}
+			if m := oracleDuplicate.FindStringSubmatch(msg); m != nil {
+				var dup *DuplicateError
+				if !errors.As(err, &dup) {
+					t.Fatalf("Load error = %q, want a *DuplicateError", err)
+				}
+				if dup.First.ObjectIdentifier != m[1] || dup.First.Path != m[2] || dup.Second.Path != m[3] {
+					t.Errorf("DuplicateError = %s in %s and %s, want %s in %s and %s",
+						dup.First.ObjectIdentifier, dup.First.Path, dup.Second.Path, m[1], m[2], m[3])
+				}
 			}
 		})
 	}

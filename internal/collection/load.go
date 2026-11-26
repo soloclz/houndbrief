@@ -43,18 +43,41 @@ type Collection struct {
 	Placeholders []Object
 }
 
+// A DuplicateError means that two entries in Objects have the same
+// ObjectIdentifier. Load returns it after it drops the RustHound-CE
+// placeholders, so a placeholder and its group are not a duplicate.
+type DuplicateError struct {
+	// First and Second are the two entries, in the order of Objects.
+	First, Second Object
+}
+
+// Error names the ObjectIdentifier and the file or files that hold the two
+// entries, and says how to make a collection that Load accepts.
+func (e *DuplicateError) Error() string {
+	first := e.First
+	second := e.Second
+	if first.Path != second.Path {
+		return fmt.Sprintf("duplicate ObjectIdentifier %s in %s and %s: if the files come from different collection runs, keep the files of one run and remove the others; otherwise collect again", second.ObjectIdentifier, first.Path, second.Path)
+	}
+
+	return fmt.Sprintf("duplicate ObjectIdentifier %s in %s: the file has two entries for one object; collect again", second.ObjectIdentifier, second.Path)
+}
+
 // Load finds the collection files in fsys with Find and decodes each of
 // them with Parse, in the order that Find returns them. After decoding a
 // file, Load checks that each entry is a JSON object with a non-empty string
 // ObjectIdentifier. It then moves the RustHound-CE placeholders of the file to
 // Placeholders, as dropPlaceholders describes, and adds the other entries to
 // Objects. It stops at the first file that fails to decode or has a bad entry.
+// When every file is loaded, Load checks that no two entries in Objects have
+// the same ObjectIdentifier.
 //
 // Load returns ErrNoFiles if fsys has no recognised file, and ErrNoObjects
 // if no recognised file has an entry in its data array; objects in unhandled
 // files do not count. An error from Find or Parse is returned as is. An error
 // for a bad entry begins with the file's path and names the entry as data[i],
-// counting from 0.
+// counting from 0. A duplicate ObjectIdentifier gives a *DuplicateError for
+// the first entry in Objects whose ObjectIdentifier is already used.
 func Load(fsys fs.FS) (Collection, error) {
 	listing, err := Find(fsys)
 	if err != nil {
@@ -83,6 +106,10 @@ func Load(fsys fs.FS) (Collection, error) {
 		collection.Files = append(collection.Files, ParsedFile{File: file, Envelope: env})
 	}
 
+	if err := checkDuplicates(collection.Objects); err != nil {
+		return Collection{}, err
+	}
+
 	if !slices.ContainsFunc(collection.Files, func(f ParsedFile) bool {
 		return len(f.Data) > 0
 	}) {
@@ -90,4 +117,18 @@ func Load(fsys fs.FS) (Collection, error) {
 	}
 
 	return collection, nil
+}
+
+// checkDuplicates returns a *DuplicateError for the first object whose
+// ObjectIdentifier an earlier object has, or nil if there is none.
+func checkDuplicates(objects []Object) error {
+	seen := map[string]Object{}
+	for _, o := range objects {
+		if first, ok := seen[o.ObjectIdentifier]; ok {
+			return &DuplicateError{First: first, Second: o}
+		}
+		seen[o.ObjectIdentifier] = o
+	}
+
+	return nil
 }
