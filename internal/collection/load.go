@@ -66,18 +66,21 @@ func (e *DuplicateError) Error() string {
 // Load finds the collection files in fsys with Find and decodes each of
 // them with Parse, in the order that Find returns them. After decoding a
 // file, Load checks that each entry is a JSON object with a non-empty string
-// ObjectIdentifier. It then moves the RustHound-CE placeholders of the file to
-// Placeholders, as dropPlaceholders describes, and adds the other entries to
-// Objects. It stops at the first file that fails to decode or has a bad entry.
-// When every file is loaded, Load checks that no two entries in Objects have
-// the same ObjectIdentifier.
+// ObjectIdentifier, and that the members that the analyses read have the
+// expected JSON types (see entrySchema). It then moves the RustHound-CE
+// placeholders of the file to Placeholders, as dropPlaceholders describes, and
+// adds the other entries to Objects. It stops at the first file that fails to
+// decode or has a bad entry. When every file is loaded, Load checks that no
+// two entries in Objects have the same ObjectIdentifier.
 //
 // Load returns ErrNoFiles if fsys has no recognised file, and ErrNoObjects
 // if no recognised file has an entry in its data array; objects in unhandled
 // files do not count. An error from Find or Parse is returned as is. An error
 // for a bad entry begins with the file's path and names the entry as data[i],
-// counting from 0. A duplicate ObjectIdentifier gives a *DuplicateError for
-// the first entry in Objects whose ObjectIdentifier is already used.
+// counting from 0. If a member has the wrong JSON type, the error wraps a
+// *json.SemanticError whose JSONPointer names the member. A duplicate
+// ObjectIdentifier gives a *DuplicateError for the first entry in Objects
+// whose ObjectIdentifier is already used.
 func Load(fsys fs.FS) (Collection, error) {
 	listing, err := Find(fsys)
 	if err != nil {

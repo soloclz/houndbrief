@@ -1,0 +1,166 @@
+package collection
+
+import (
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// recordLists are the entry members that hold an array of records. Each
+// element must be an object, and its members recordKeys must be strings.
+var recordLists = []string{
+	"Aces", "Members", "LocalGroups", "UserRights", "Links", "ChildObjects",
+	"AllowedToAct", "AllowedToDelegate", "EnabledCertTemplates", "HttpEnrollmentEndpoints", "Trusts",
+}
+
+var recordKeys = []string{"ObjectIdentifier", "GUID", "PrincipalSID", "RightName", "Privilege"}
+
+// objectMembers are the entry members that must be objects.
+var objectMembers = []string{"Properties", "ContainedBy", "GPOChanges", "CARegistryData", "GroupLink"}
+
+// sessionMembers are the entry members that hold an object with a Results
+// array of sessions.
+var sessionMembers = []string{"Sessions", "PrivilegedSessions", "RegistrySessions"}
+
+// gpoChangeLists are the members of GPOChanges that hold an array of objects.
+var gpoChangeLists = []string{"LocalAdmins", "RemoteDesktopUsers", "DcomUsers", "PSRemoteUsers", "AffectedComputers"}
+
+// propertyLists are the members of Properties that must be arrays.
+var propertyLists = []string{
+	"sidhistory", "effectiveekus", "ekus", "certthumbprints", "certchain",
+	"unresolvedpublishedtemplates", "issuancepolicies",
+}
+
+// schemaCase is one entry member and the JSON pointer of the error that it
+// gives, or "" if Load accepts it.
+type schemaCase struct {
+	member  string // `"Name": value`, added to an entry
+	pointer string
+}
+
+// schemaCases returns the cases of TestLoadSchema.
+func schemaCases() []schemaCase {
+	var cases []schemaCase
+	accept := func(member string) { cases = append(cases, schemaCase{member, ""}) }
+	reject := func(pointer, member string) { cases = append(cases, schemaCase{member, pointer}) }
+
+	// Every container may be null.
+	for _, names := range [][]string{objectMembers, recordLists, sessionMembers, {"HasSIDHistory"}} {
+		for _, name := range names {
+			accept(fmt.Sprintf(`"%s": null`, name))
+		}
+	}
+
+	for _, name := range objectMembers {
+		accept(fmt.Sprintf(`"%s": {"Other": [1, "x"]}`, name))
+		reject("/"+name, fmt.Sprintf(`"%s": "x"`, name))
+		reject("/"+name, fmt.Sprintf(`"%s": []`, name))
+	}
+
+	for i, name := range recordLists {
+		key := recordKeys[i%len(recordKeys)]
+		accept(fmt.Sprintf(`"%s": []`, name))
+		accept(fmt.Sprintf(`"%s": [{"%s": "S-1-5-21-1-1-1-1101", "Other": 5}]`, name, key))
+		accept(fmt.Sprintf(`"%s": [{"%s": null}]`, name, key))
+		// Member names are case-sensitive, so this is another member.
+		accept(fmt.Sprintf(`"%s": [{"%s": 5}]`, name, strings.ToLower(key)))
+		reject("/"+name, fmt.Sprintf(`"%s": "x"`, name))
+		reject("/"+name, fmt.Sprintf(`"%s": {}`, name))
+		reject("/"+name+"/0", fmt.Sprintf(`"%s": ["x"]`, name))
+		reject("/"+name+"/1", fmt.Sprintf(`"%s": [{}, 5]`, name))
+		reject(fmt.Sprintf("/%s/0/%s", name, key), fmt.Sprintf(`"%s": [{"%s": 5}]`, name, key))
+		reject(fmt.Sprintf("/%s/0/%s", name, key), fmt.Sprintf(`"%s": [{"%s": ["S-1"]}]`, name, key))
+	}
+
+	// The records of LocalGroups and UserRights hold a Results array of
+	// objects.
+	for _, name := range []string{"LocalGroups", "UserRights"} {
+		accept(fmt.Sprintf(`"%s": [{"Name": "x", "Results": [{"ObjectIdentifier": "S-1", "ObjectType": "User"}]}]`, name))
+		accept(fmt.Sprintf(`"%s": [{"Results": null}]`, name))
+		reject("/"+name+"/0/Results", fmt.Sprintf(`"%s": [{"Results": "x"}]`, name))
+		reject("/"+name+"/0/Results/0", fmt.Sprintf(`"%s": [{"Results": ["x"]}]`, name))
+	}
+
+	for i, name := range sessionMembers {
+		key := []string{"UserSID", "ComputerSID"}[i%2]
+		accept(fmt.Sprintf(`"%s": {"Collected": true, "Results": [{"UserSID": "S-1", "ComputerSID": null, "Other": 5}]}`, name))
+		accept(fmt.Sprintf(`"%s": {"Results": null}`, name))
+		reject("/"+name, fmt.Sprintf(`"%s": []`, name))
+		reject("/"+name+"/Results", fmt.Sprintf(`"%s": {"Results": {}}`, name))
+		reject("/"+name+"/Results/0", fmt.Sprintf(`"%s": {"Results": [5]}`, name))
+		reject(fmt.Sprintf("/%s/Results/0/%s", name, key), fmt.Sprintf(`"%s": {"Results": [{"%s": 5}]}`, name, key))
+	}
+
+	for _, name := range gpoChangeLists {
+		accept(fmt.Sprintf(`"GPOChanges": {"%s": [{"ObjectIdentifier": "S-1"}]}`, name))
+		reject("/GPOChanges/"+name, fmt.Sprintf(`"GPOChanges": {"%s": "x"}`, name))
+		reject("/GPOChanges/"+name+"/0", fmt.Sprintf(`"GPOChanges": {"%s": [5]}`, name))
+	}
+
+	accept(`"CARegistryData": {"CASecurity": {"Collected": true, "Data": [{"Aces": "not checked"}]}}`)
+	accept(`"CARegistryData": {"CASecurity": null}`)
+	reject("/CARegistryData/CASecurity", `"CARegistryData": {"CASecurity": []}`)
+	reject("/CARegistryData/CASecurity/Data", `"CARegistryData": {"CASecurity": {"Data": "x"}}`)
+	reject("/CARegistryData/CASecurity/Data/0", `"CARegistryData": {"CASecurity": {"Data": [5]}}`)
+
+	// The elements of HasSIDHistory and of the arrays in Properties are not
+	// checked.
+	accept(`"HasSIDHistory": [1, "x", null, {}]`)
+	reject("/HasSIDHistory", `"HasSIDHistory": "x"`)
+	reject("/HasSIDHistory", `"HasSIDHistory": {}`)
+	for _, name := range propertyLists {
+		accept(fmt.Sprintf(`"Properties": {"%s": [1, "x"], "name": "X", "enabled": true}`, name))
+		reject("/Properties/"+name, fmt.Sprintf(`"Properties": {"%s": "x"}`, name))
+	}
+
+	// Local group members of a computer may be an object (BloodHound CE) or
+	// an array (BloodHound 4). They are checked in a later milestone.
+	for _, name := range gpoChangeLists[:4] {
+		accept(fmt.Sprintf(`"%s": {"Collected": true, "Results": [{"ObjectIdentifier": "S-1"}]}`, name))
+		accept(fmt.Sprintf(`"%s": [{"ObjectIdentifier": "S-1"}]`, name))
+	}
+	return cases
+}
+
+// TestLoadSchema checks that Load rejects an entry whose container members
+// have the wrong JSON type, as the analyzers expect them, and accepts the
+// rest. The error wraps a *json.SemanticError that points at the member.
+func TestLoadSchema(t *testing.T) {
+	for _, tt := range schemaCases() {
+		name := tt.member
+		if tt.pointer != "" {
+			name = "reject " + name
+		}
+		t.Run(name, func(t *testing.T) {
+			entry := `{"ObjectIdentifier": "S-1-5-21-1-1-1-2001", ` + tt.member + `}`
+			fsys := mapFS(map[string]string{
+				"t_computers.json": `[{"ObjectIdentifier": "S-1-5-21-1-1-1-2000"}, ` + entry + `]`,
+			})
+			got, err := Load(fsys)
+			if tt.pointer == "" {
+				if err != nil {
+					t.Fatalf("Load unexpected error: %v", err)
+				}
+				// The entry is kept as it appears in the file.
+				if len(got.Objects) != 2 || !sameJSON(t, string(got.Objects[1].Raw), entry) {
+					t.Errorf("Objects = %+v, want the entry %s", got.Objects, entry)
+				}
+				return
+			}
+			var semantic *json.SemanticError
+			if !errors.As(err, &semantic) {
+				t.Fatalf("Load error = %v, want a *json.SemanticError", err)
+			}
+			if string(semantic.JSONPointer) != tt.pointer {
+				t.Errorf("JSONPointer = %q, want %q (error %q)", semantic.JSONPointer, tt.pointer, err)
+			}
+			for _, s := range []string{"t_computers.json", "data[1]"} {
+				if !strings.Contains(err.Error(), s) {
+					t.Errorf("Load error = %q, want it to contain %q", err, s)
+				}
+			}
+		})
+	}
+}

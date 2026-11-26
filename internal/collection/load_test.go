@@ -331,10 +331,31 @@ func oracleLegacyRustHound(t *testing.T, metadata map[string]jsontext.Value) boo
 // files, relative to the collection.
 var oracleDuplicate = regexp.MustCompile(`^duplicate ObjectIdentifier (\S+) in input/(.+?) \([a-z]+\) and input/(.+?) \([a-z]+\); `)
 
+// oracleSchema matches a bhq error.txt message for a container member of
+// the wrong JSON type, and captures the path of the file and the member,
+// such as AllowedToAct[0].ObjectIdentifier. Unlike its other messages, bhq
+// writes the path relative to the collection, without "input/".
+var oracleSchema = regexp.MustCompile(`^(.+?\.json): \S+: (\S+) must be [a-z]+ or null$`)
+
+// oraclePointer converts a bhq member path, such as
+// AllowedToAct[0].ObjectIdentifier, to a JSON pointer, such as
+// /AllowedToAct/0/ObjectIdentifier.
+func oraclePointer(member string) string {
+	var b strings.Builder
+	for part := range strings.SplitSeq(member, ".") {
+		name, index, _ := strings.Cut(strings.TrimSuffix(part, "]"), "[")
+		b.WriteString("/" + name)
+		if index != "" {
+			b.WriteString("/" + index)
+		}
+	}
+	return b.String()
+}
+
 // TestLoadRejectsOracle checks that Load rejects every golden case whose
 // error.txt reports a reason in scope: a bad envelope (invalid JSON or a bad
-// meta field), a collection with no objects, or a duplicate ObjectIdentifier.
-// Rejections for bad entries come in later milestones.
+// meta field), a collection with no objects, a duplicate ObjectIdentifier or
+// a container member of the wrong JSON type.
 func TestLoadRejectsOracle(t *testing.T) {
 	errorFiles, err := filepath.Glob("../../testdata/*/want/error.txt")
 	if err != nil {
@@ -355,7 +376,7 @@ func TestLoadRejectsOracle(t *testing.T) {
 			want = ErrNoFiles
 		case oracleParseError.MatchString(msg):
 			// want stays nil: the cause is a Parse error, checked in TestParseRejectsOracle.
-		case oracleDuplicate.MatchString(msg):
+		case oracleDuplicate.MatchString(msg), oracleSchema.MatchString(msg):
 			// want stays nil: the error is checked below.
 		default:
 			continue
@@ -372,6 +393,15 @@ func TestLoadRejectsOracle(t *testing.T) {
 			}
 			if m := oracleParseError.FindStringSubmatch(msg); m != nil && !strings.Contains(err.Error(), m[1]) {
 				t.Errorf("Load error = %q, want it to contain %q", err, m[1])
+			}
+			if m := oracleSchema.FindStringSubmatch(msg); m != nil {
+				var semantic *json.SemanticError
+				if !errors.As(err, &semantic) || !strings.HasPrefix(err.Error(), m[1]+": ") {
+					t.Fatalf("Load error = %q, want one that begins with %q and wraps a *json.SemanticError", err, m[1]+": ")
+				}
+				if want := oraclePointer(m[2]); string(semantic.JSONPointer) != want {
+					t.Errorf("JSONPointer = %q, want %q", semantic.JSONPointer, want)
+				}
 			}
 			if m := oracleDuplicate.FindStringSubmatch(msg); m != nil {
 				var dup *DuplicateError
