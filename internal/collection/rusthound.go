@@ -161,6 +161,47 @@ func placeholderValuesFor(group Object) (placeholderValues, bool) {
 	}, true
 }
 
+// dropPlaceholders separates the RustHound-CE placeholders in objects, the
+// entries of file f, from the other entries. It looks only at a groups file
+// with meta.version 6 whose meta.collectorversion is a RustHound-CE version
+// that supportedRustHound accepts, and only at an
+// ObjectIdentifier that exactly two entries of the file share. If one of the
+// two is the placeholder for the other, as isPlaceholderFor decides, that one
+// goes to placeholders. Every other entry goes to kept. Both keep the order
+// of objects.
+func dropPlaceholders(f File, env Envelope, objects []Object) (kept, placeholders []Object) {
+	if f.Type != "groups" || env.Meta == nil || env.Meta.Version == nil || *env.Meta.Version != 6 || env.Meta.CollectorVersion == nil || !supportedRustHound(*env.Meta.CollectorVersion) {
+		return objects, nil
+	}
+	byID := make(map[string][]int)
+	for i, o := range objects {
+		byID[o.ObjectIdentifier] = append(byID[o.ObjectIdentifier], i)
+	}
+
+	drop := map[int]bool{}
+	collectorVersion := *env.Meta.CollectorVersion
+	for _, indexes := range byID {
+		if len(indexes) != 2 {
+			continue
+		}
+		i := indexes[0]
+		j := indexes[1]
+		if isPlaceholderFor(objects[i], objects[j], collectorVersion) {
+			drop[i] = true
+		} else if isPlaceholderFor(objects[j], objects[i], collectorVersion) {
+			drop[j] = true
+		}
+	}
+	for i, o := range objects {
+		if drop[i] {
+			placeholders = append(placeholders, o)
+		} else {
+			kept = append(kept, o)
+		}
+	}
+	return kept, placeholders
+}
+
 // buildPlaceholder returns the placeholder for values as json.Unmarshal
 // decodes it into a map[string]any: numbers are float64 and arrays are []any.
 // The fields are those of RustHound-CE 2.5.20 and later.

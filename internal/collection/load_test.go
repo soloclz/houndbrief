@@ -7,7 +7,9 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -143,9 +145,63 @@ func TestLoadErrors(t *testing.T) {
 	}
 }
 
+// oracleNormalized matches the warning in which bhq reports the RustHound
+// placeholders that it dropped, and captures their number and their sorted,
+// comma-separated ObjectIdentifiers.
+var oracleNormalized = regexp.MustCompile(`^RustHound builtin placeholders normalized \(([0-9]+)\): (.+?); kept populated records`)
+
+// legacyNormalizedCases is the number of golden report.json cases in which
+// bhq drops placeholders from RustHound-CE 2.5.12 or 2.5.13 files.
+// houndbrief does not support those versions and keeps the placeholders.
+const legacyNormalizedCases = 28
+
+// An oracleReport holds the parts of a golden report.json that Load
+// determines.
+type oracleReport struct {
+	Collection struct {
+		Users     int                       `json:"users"`
+		Groups    int                       `json:"groups"`
+		Computers int                       `json:"computers"`
+		Files     map[string]int            `json:"files"`
+		Unhandled []string                  `json:"unhandled_files"`
+		Metadata  map[string]jsontext.Value `json:"metadata"`
+	} `json:"collection"`
+	Analysis struct {
+		Warnings []string `json:"warnings"`
+	} `json:"analysis"`
+}
+
+// readOracleReport decodes the golden report.json at path.
+func readOracleReport(t *testing.T, path string) oracleReport {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report oracleReport
+	if err := json.Unmarshal(raw, &report); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	return report
+}
+
+// dropped returns the number of placeholders that bhq dropped and their
+// sorted ObjectIdentifiers, from its normalization warning.
+func (r oracleReport) dropped() (int, []string) {
+	for _, w := range r.Analysis.Warnings {
+		if m := oracleNormalized.FindStringSubmatch(w); m != nil {
+			n, _ := strconv.Atoi(m[1])
+			return n, strings.Split(m[2], ", ")
+		}
+	}
+	return 0, nil
+}
+
 // TestLoadMatchesOracle checks Load against the collection section of every
 // golden report.json: the files per type, the unhandled files, the
-// metadata per file and the number of users and computers.
+// metadata per file and the number of users, groups and computers. It also
+// checks Placeholders against the normalization warning in
+// analysis.warnings.
 func TestLoadMatchesOracle(t *testing.T) {
 	reports, err := filepath.Glob("../../testdata/*/want/report.json")
 	if err != nil {
@@ -157,22 +213,7 @@ func TestLoadMatchesOracle(t *testing.T) {
 	for _, reportPath := range reports {
 		caseDir := filepath.Dir(filepath.Dir(reportPath))
 		t.Run(filepath.Base(caseDir), func(t *testing.T) {
-			raw, err := os.ReadFile(reportPath)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var report struct {
-				Collection struct {
-					Users     int                       `json:"users"`
-					Computers int                       `json:"computers"`
-					Files     map[string]int            `json:"files"`
-					Unhandled []string                  `json:"unhandled_files"`
-					Metadata  map[string]jsontext.Value `json:"metadata"`
-				} `json:"collection"`
-			}
-			if err := json.Unmarshal(raw, &report); err != nil {
-				t.Fatalf("%s: %v", reportPath, err)
-			}
+			report := readOracleReport(t, reportPath)
 
 			got, err := Load(os.DirFS(filepath.Join(caseDir, "input")))
 			if err != nil {
@@ -198,17 +239,75 @@ func TestLoadMatchesOracle(t *testing.T) {
 				t.Errorf("metadata = %v, want %s", meta, report.Collection.Metadata)
 			}
 
-			// Groups are compared once RustHound placeholders are dropped.
+			wantDropped, wantIDs := report.dropped()
+			wantGroups := report.Collection.Groups
+			if wantDropped > 0 && oracleLegacyRustHound(t, report.Collection.Metadata) {
+				// houndbrief keeps the placeholders that bhq dropped.
+				wantGroups += wantDropped
+				wantDropped, wantIDs = 0, nil
+			}
+			var gotIDs []string
+			for _, o := range got.Placeholders {
+				gotIDs = append(gotIDs, o.ObjectIdentifier)
+			}
+			slices.Sort(gotIDs)
+			if len(got.Placeholders) != wantDropped || !slices.Equal(slices.Compact(gotIDs), wantIDs) {
+				t.Errorf("Placeholders = %d, %q; want %d, %q", len(got.Placeholders), gotIDs, wantDropped, wantIDs)
+			}
+
 			objects := map[Type]int{}
 			for _, o := range got.Objects {
 				objects[o.Type]++
 			}
-			if objects["users"] != report.Collection.Users || objects["computers"] != report.Collection.Computers {
-				t.Errorf("objects = %d users and %d computers, want %d and %d",
-					objects["users"], objects["computers"], report.Collection.Users, report.Collection.Computers)
+			if objects["users"] != report.Collection.Users || objects["groups"] != wantGroups ||
+				objects["computers"] != report.Collection.Computers {
+				t.Errorf("objects = %d users, %d groups and %d computers, want %d, %d and %d",
+					objects["users"], objects["groups"], objects["computers"],
+					report.Collection.Users, wantGroups, report.Collection.Computers)
 			}
 		})
 	}
+}
+
+// TestOracleLegacyNormalization checks that TestLoadMatchesOracle finds
+// every case in which bhq drops placeholders that houndbrief keeps, so that
+// a mistake in oracleLegacyRustHound does not hide a wrong groups count. It
+// is separate from TestLoadMatchesOracle so that one oracle case can be run
+// alone.
+func TestOracleLegacyNormalization(t *testing.T) {
+	reports, err := filepath.Glob("../../testdata/*/want/report.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := 0
+	for _, reportPath := range reports {
+		report := readOracleReport(t, reportPath)
+		if n, _ := report.dropped(); n > 0 && oracleLegacyRustHound(t, report.Collection.Metadata) {
+			legacy++
+		}
+	}
+	if legacy != legacyNormalizedCases {
+		t.Errorf("%d report.json cases drop placeholders of unsupported RustHound-CE versions, want %d", legacy, legacyNormalizedCases)
+	}
+}
+
+// oracleLegacyRustHound reports whether a file in the metadata section of a
+// golden report.json was written by a RustHound-CE version that houndbrief
+// does not support.
+func oracleLegacyRustHound(t *testing.T, metadata map[string]jsontext.Value) bool {
+	t.Helper()
+	for path, raw := range metadata {
+		var meta struct {
+			CollectorVersion string `json:"collectorversion"`
+		}
+		if err := json.Unmarshal(raw, &meta); err != nil {
+			t.Fatalf("metadata of %s: %v", path, err)
+		}
+		if strings.HasPrefix(meta.CollectorVersion, "RustHound-CE v") && !testSupportedRustHound(meta.CollectorVersion) {
+			return true
+		}
+	}
+	return false
 }
 
 // TestLoadRejectsOracle checks that Load rejects every golden case whose

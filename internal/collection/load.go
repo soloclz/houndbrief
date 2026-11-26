@@ -32,15 +32,23 @@ type Collection struct {
 	Unhandled []string
 
 	// Objects holds the entries of all recognised files, in the order of
-	// Files and then of each file's data array.
+	// Files and then of each file's data array, without the entries in
+	// Placeholders.
 	Objects []Object
+
+	// Placeholders holds the RustHound-CE placeholders that Load dropped from
+	// Objects, in the same order. Each entry of Files is in exactly one of
+	// Objects and Placeholders. Files keeps every entry, so meta.count still
+	// matches the file.
+	Placeholders []Object
 }
 
 // Load finds the collection files in fsys with Find and decodes each of
 // them with Parse, in the order that Find returns them. After decoding a
 // file, Load checks that each entry is a JSON object with a non-empty string
-// ObjectIdentifier, and adds the entries to Objects. It stops at the first
-// file that fails to decode or has a bad entry.
+// ObjectIdentifier. It then moves the RustHound-CE placeholders of the file to
+// Placeholders, as dropPlaceholders describes, and adds the other entries to
+// Objects. It stops at the first file that fails to decode or has a bad entry.
 //
 // Load returns ErrNoFiles if fsys has no recognised file, and ErrNoObjects
 // if no recognised file has an entry in its data array; objects in unhandled
@@ -58,6 +66,7 @@ func Load(fsys fs.FS) (Collection, error) {
 	}
 
 	collection := Collection{Unhandled: listing.Unhandled}
+
 	for _, file := range listing.Files {
 		env, err := Parse(fsys, file)
 		if err != nil {
@@ -67,8 +76,10 @@ func Load(fsys fs.FS) (Collection, error) {
 		if err != nil {
 			return Collection{}, fmt.Errorf("%s: %w", file.Path, err)
 		}
-		collection.Objects = append(collection.Objects, objects...)
+		kept, placeholders := dropPlaceholders(file, env, objects)
 
+		collection.Placeholders = append(collection.Placeholders, placeholders...)
+		collection.Objects = append(collection.Objects, kept...)
 		collection.Files = append(collection.Files, ParsedFile{File: file, Envelope: env})
 	}
 

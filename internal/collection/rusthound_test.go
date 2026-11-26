@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -473,5 +474,149 @@ func TestIsPlaceholderMatchesOracle(t *testing.T) {
 	}
 	if pairs[true] == 0 || pairs[false] == 0 || unsupported == 0 {
 		t.Fatalf("pairs checked = %v with %d of unsupported versions, want some of each", pairs, unsupported)
+	}
+}
+
+// rustHoundMeta returns the meta object of a RustHound-CE file of type typ,
+// written by RustHound-CE version. groupsFile sets its count.
+func rustHoundMeta(typ Type, version string) map[string]any {
+	return map[string]any{
+		"type":             string(typ),
+		"version":          6,
+		"methods":          0,
+		"collectorversion": "RustHound-CE v" + version,
+	}
+}
+
+// groupsFile returns the text of a collection file that holds entries.
+// A nil meta writes a bare array. Otherwise the file has a copy of meta with
+// its count set to the number of entries.
+func groupsFile(t *testing.T, meta map[string]any, entries ...map[string]any) string {
+	t.Helper()
+	data := make([]any, len(entries))
+	for i, e := range entries {
+		data[i] = e
+	}
+	var v any = data
+	if meta != nil {
+		m := maps.Clone(meta)
+		m["count"] = len(entries)
+		v = map[string]any{"meta": m, "data": data}
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+// objectKeys describes each object as "path: raw entry", so that two
+// entries with the same ObjectIdentifier are told apart.
+func objectKeys(objects []Object) []string {
+	keys := make([]string, len(objects))
+	for i, o := range objects {
+		keys[i] = o.Path + ": " + string(o.Raw)
+	}
+	return keys
+}
+
+func TestLoadDropsPlaceholders(t *testing.T) {
+	g548, p548 := placeholderPair(548, "2.5.30")
+	g544, p544 := placeholderPair(544, "2.5.30")
+	g550, p550 := placeholderPair(550, "2.5.53")
+	admins := map[string]any{"ObjectIdentifier": "S-1-5-21-10-20-30-512", "Properties": map[string]any{"name": "DOMAIN ADMINS@EXAMPLE.TEST"}}
+	fsys := mapFS(map[string]string{
+		// The placeholder of 544 comes before its group.
+		"t_groups.json":     groupsFile(t, rustHoundMeta("groups", "2.5.30"), g548, p548, p544, g544, admins),
+		"sub/t_groups.json": groupsFile(t, rustHoundMeta("groups", "2.5.53"), p550, g550),
+		"t_users.json":      `[{"ObjectIdentifier":"S-1-5-21-10-20-30-1101"}]`,
+	})
+	got, err := Load(fsys)
+	if err != nil {
+		t.Fatalf("Load unexpected error: %v", err)
+	}
+
+	// Find order: users, then groups by path. Files keep every entry, so
+	// meta.count still matches the file.
+	var paths []string
+	for _, f := range got.Files {
+		paths = append(paths, f.Path)
+	}
+	if want := []string{"t_users.json", "sub/t_groups.json", "t_groups.json"}; !slices.Equal(paths, want) {
+		t.Fatalf("Load paths = %q, want %q", paths, want)
+	}
+	users, sub, top := got.Files[0], got.Files[1], got.Files[2]
+	if len(sub.Data) != 2 || len(top.Data) != 5 {
+		t.Fatalf("Data has %d and %d entries, want 2 and 5", len(sub.Data), len(top.Data))
+	}
+
+	entry := func(f ParsedFile, i int) string { return f.Path + ": " + string(f.Data[i]) }
+	wantObjects := []string{entry(users, 0), entry(sub, 1), entry(top, 0), entry(top, 3), entry(top, 4)}
+	if got := objectKeys(got.Objects); !slices.Equal(got, wantObjects) {
+		t.Errorf("Objects =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(wantObjects, "\n"))
+	}
+	wantPlaceholders := []string{entry(sub, 0), entry(top, 1), entry(top, 2)}
+	if got := objectKeys(got.Placeholders); !slices.Equal(got, wantPlaceholders) {
+		t.Errorf("Placeholders =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(wantPlaceholders, "\n"))
+	}
+}
+
+func TestLoadKeepsDuplicates(t *testing.T) {
+	group, placeholder := placeholderPair(548, "2.5.30")
+	meta := func(change func(m map[string]any)) map[string]any {
+		m := rustHoundMeta("groups", "2.5.30")
+		change(m)
+		return m
+	}
+	supported := rustHoundMeta("groups", "2.5.30")
+	tests := []struct {
+		name  string
+		files map[string]string
+	}{
+		{"meta.version is 5", map[string]string{
+			"t_groups.json": groupsFile(t, meta(func(m map[string]any) { m["version"] = 5 }), group, placeholder),
+		}},
+		{"no meta.version", map[string]string{
+			"t_groups.json": groupsFile(t, meta(func(m map[string]any) { delete(m, "version") }), group, placeholder),
+		}},
+		{"no meta", map[string]string{"t_groups.json": groupsFile(t, nil, group, placeholder)}},
+		{"no meta.collectorversion", map[string]string{
+			"t_groups.json": groupsFile(t, meta(func(m map[string]any) { delete(m, "collectorversion") }), group, placeholder),
+		}},
+		{"unsupported RustHound-CE version", map[string]string{
+			"t_groups.json": groupsFile(t, meta(func(m map[string]any) { m["collectorversion"] = "RustHound-CE v2.5.12" }), group, placeholder),
+		}},
+		{"three entries with one ObjectIdentifier", map[string]string{
+			"t_groups.json": groupsFile(t, supported, group, placeholder, placeholder),
+		}},
+		{"two populated records", map[string]string{"t_groups.json": groupsFile(t, supported, group, group)}},
+		{
+			// Duplicates across files come from two collections, not from
+			// RustHound's placeholders.
+			name: "pair split across two files",
+			files: map[string]string{
+				"t_groups.json":     groupsFile(t, supported, group),
+				"sub/t_groups.json": groupsFile(t, supported, placeholder),
+			},
+		},
+		{"pair in a file that is not a groups file", map[string]string{
+			"t_users.json": groupsFile(t, rustHoundMeta("users", "2.5.30"), group, placeholder),
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Load(mapFS(tt.files))
+			if err != nil {
+				t.Fatalf("Load unexpected error: %v", err)
+			}
+			entries := 0
+			for _, f := range got.Files {
+				entries += len(f.Data)
+			}
+			if len(got.Objects) != entries || len(got.Placeholders) != 0 {
+				t.Errorf("Load = %d Objects and %d Placeholders, want %d and 0:\n%s",
+					len(got.Objects), len(got.Placeholders), entries, strings.Join(objectKeys(got.Placeholders), "\n"))
+			}
+		})
 	}
 }
