@@ -40,18 +40,39 @@ type Edge struct {
 type Graph struct {
 	nodeMap map[string]node
 	edges   []Edge
+
+	// The edges of edges by From (out) or To (in), and by kind: control
+	// edges or MemberOf edges. Each slice keeps the order of edges.
+	outControlEdgeMap  map[string][]Edge
+	outMemberOfEdgeMap map[string][]Edge
+	inControlEdgeMap   map[string][]Edge
+	inMemberOfEdgeMap  map[string][]Edge
 }
 
 // New returns the Graph of c.Objects. The RustHound-CE placeholders in
 // c.Placeholders are not in it. New does not fail, because Load has checked
 // the JSON types of the members that New reads.
 func New(c collection.Collection) *Graph {
-	g := Graph{nodeMap: make(map[string]node)}
+	g := Graph{
+		nodeMap:            make(map[string]node),
+		outControlEdgeMap:  make(map[string][]Edge),
+		outMemberOfEdgeMap: make(map[string][]Edge),
+		inControlEdgeMap:   make(map[string][]Edge),
+		inMemberOfEdgeMap:  make(map[string][]Edge),
+	}
 	seen := make(map[Edge]bool)
 	add := func(e Edge) {
 		if !seen[e] {
 			g.edges = append(g.edges, e)
 			seen[e] = true
+
+			if isControlRight(e.Relationship) {
+				g.inControlEdgeMap[e.To] = append(g.inControlEdgeMap[e.To], e)
+				g.outControlEdgeMap[e.From] = append(g.outControlEdgeMap[e.From], e)
+			} else {
+				g.inMemberOfEdgeMap[e.To] = append(g.inMemberOfEdgeMap[e.To], e)
+				g.outMemberOfEdgeMap[e.From] = append(g.outMemberOfEdgeMap[e.From], e)
+			}
 		}
 	}
 	for _, o := range c.Objects {
@@ -170,6 +191,38 @@ func (g *Graph) Deleted(id string) bool {
 func (g *Graph) Edges() iter.Seq[Edge] {
 	return func(yield func(Edge) bool) {
 		for _, e := range g.edges {
+			if !yield(e) {
+				return
+			}
+		}
+	}
+}
+
+// Out returns the edges of Edges whose From is id: the control edges first,
+// then the MemberOf edges, each in the order of Edges. A search that takes
+// the edges in this order finds the same path as bhq when paths of the same
+// length lead to a goal. Out returns no edges if id has none.
+func (g *Graph) Out(id string) iter.Seq[Edge] {
+	return controlFirst(g.outControlEdgeMap[id], g.outMemberOfEdgeMap[id])
+}
+
+// In returns the edges of Edges whose To is id, in the order that Out uses.
+func (g *Graph) In(id string) iter.Seq[Edge] {
+	return controlFirst(g.inControlEdgeMap[id], g.inMemberOfEdgeMap[id])
+}
+
+// controlFirst returns the edges of controlEdges and then those of
+// memberOfEdges. It does not change the slices, so that callers can use the
+// Seq at the same time.
+func controlFirst(controlEdges, memberOfEdges []Edge) iter.Seq[Edge] {
+	return func(yield func(Edge) bool) {
+		for _, e := range controlEdges {
+			if !yield(e) {
+				return
+			}
+		}
+
+		for _, e := range memberOfEdges {
 			if !yield(e) {
 				return
 			}

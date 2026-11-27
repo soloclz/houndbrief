@@ -2,6 +2,8 @@ package graph_test
 
 import (
 	"fmt"
+	"iter"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -58,9 +60,12 @@ var edgesFixture = map[string]string{
 			{"ObjectIdentifier": "` + alice + `", "ObjectType": "User"},
 			{"ObjectIdentifier": "` + outsider + `"}
 		 ]},
-		{"ObjectIdentifier": "` + users + `", "Members": [{"ObjectIdentifier": "` + bob + `"}]}
+		{"ObjectIdentifier": "` + users + `",
+		 "Aces": [{"PrincipalSID": "` + carol + `", "RightName": "AddMember"}],
+		 "Members": [{"ObjectIdentifier": "` + bob + `"}]}
 	]`,
-	"t_computers.json": `[{"ObjectIdentifier": "` + ws01 + `", "PrimaryGroupSID": "` + ws + `"}]`,
+	"t_computers.json": `[{"ObjectIdentifier": "` + ws01 + `", "PrimaryGroupSID": "` + ws + `",
+		"Aces": [{"PrincipalSID": "` + ws01 + `", "RightName": "WriteAccountRestrictions"}]}]`,
 	"t_domains.json": `[{"ObjectIdentifier": "` + domain + `", "Aces": [
 		{"PrincipalSID": "` + bob + `", "RightName": "GetChanges"},
 		{"PrincipalSID": "` + bob + `", "RightName": "GetChangesAll"},
@@ -89,8 +94,11 @@ func TestEdges(t *testing.T) {
 		// outside the collection.
 		{From: alice, To: admins, Relationship: graph.MemberOf},
 		{From: outsider, To: admins, Relationship: graph.MemberOf},
+		{From: carol, To: users, Relationship: "AddMember"},
 		{From: bob, To: users, Relationship: graph.MemberOf},
-		// The primary group can be outside the collection.
+		// An object can have an ACE for itself. The primary group can be
+		// outside the collection.
+		{From: ws01, To: ws01, Relationship: "WriteAccountRestrictions"},
 		{From: ws01, To: ws, Relationship: graph.MemberOf},
 		{From: alice, To: domain, Relationship: "WriteOwner"},
 		{From: bob, To: gpo, Relationship: "Owns"},
@@ -186,6 +194,136 @@ func TestEdgesMatchOracle(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestOutIn(t *testing.T) {
+	g := load(t, edgesFixture)
+	// The Edges of edgesFixture, by name.
+	var (
+		bobFCPAlice      = graph.Edge{From: bob, To: alice, Relationship: "ForceChangePassword"}
+		aliceMemberUsers = graph.Edge{From: alice, To: users, Relationship: graph.MemberOf}
+		aliceGWBob       = graph.Edge{From: alice, To: bob, Relationship: "GenericWrite"}
+		eaGAAdmins       = graph.Edge{From: ea, To: admins, Relationship: "GenericAll"}
+		bobWDAdmins      = graph.Edge{From: bob, To: admins, Relationship: "WriteDacl"}
+		aliceMemberAdm   = graph.Edge{From: alice, To: admins, Relationship: graph.MemberOf}
+		outsiderMember   = graph.Edge{From: outsider, To: admins, Relationship: graph.MemberOf}
+		carolAMUsers     = graph.Edge{From: carol, To: users, Relationship: "AddMember"}
+		bobMemberUsers   = graph.Edge{From: bob, To: users, Relationship: graph.MemberOf}
+		ws01WARws01      = graph.Edge{From: ws01, To: ws01, Relationship: "WriteAccountRestrictions"}
+		ws01MemberWS     = graph.Edge{From: ws01, To: ws, Relationship: graph.MemberOf}
+		aliceWODomain    = graph.Edge{From: alice, To: domain, Relationship: "WriteOwner"}
+		bobOwnsGPO       = graph.Edge{From: bob, To: gpo, Relationship: "Owns"}
+	)
+	tests := []struct {
+		name    string
+		id      string
+		out, in []graph.Edge
+	}{
+		// Edges records aliceMemberUsers before aliceGWBob.
+		{"alice", alice,
+			[]graph.Edge{aliceGWBob, aliceWODomain, aliceMemberUsers, aliceMemberAdm},
+			[]graph.Edge{bobFCPAlice}},
+		// A deleted object has edges too.
+		{"bob", bob,
+			[]graph.Edge{bobFCPAlice, bobWDAdmins, bobOwnsGPO, bobMemberUsers},
+			[]graph.Edge{aliceGWBob}},
+		{"carol", carol, []graph.Edge{carolAMUsers}, nil},
+		{"admins", admins, nil,
+			[]graph.Edge{eaGAAdmins, bobWDAdmins, aliceMemberAdm, outsiderMember}},
+		// Edges records aliceMemberUsers, from the PrimaryGroupSID of alice,
+		// before carolAMUsers.
+		{"users", users, nil,
+			[]graph.Edge{carolAMUsers, aliceMemberUsers, bobMemberUsers}},
+		// An edge from an object to itself is in both Out and In.
+		{"ws01", ws01, []graph.Edge{ws01WARws01, ws01MemberWS}, []graph.Edge{ws01WARws01}},
+		{"domain", domain, nil, []graph.Edge{aliceWODomain}},
+		{"gpo", gpo, nil, []graph.Edge{bobOwnsGPO}},
+		// Ids that are not in the collection can have edges.
+		{"outsider", outsider, []graph.Edge{outsiderMember}, nil},
+		{"ea", ea, []graph.Edge{eaGAAdmins}, nil},
+		{"ws", ws, nil, []graph.Edge{ws01MemberWS}},
+		{"no edges", "S-1-5-21-9-9-9-2000", nil, nil},
+		{"empty id", "", nil, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			checkSeq(t, fmt.Sprintf("Out(%q)", tt.id), g.Out(tt.id), tt.out)
+			checkSeq(t, fmt.Sprintf("In(%q)", tt.id), g.In(tt.id), tt.in)
+		})
+	}
+}
+
+// checkSeq checks that seq, the result of call, gives want, and gives it
+// again when it is used again. It also stops the loop after each element: if
+// seq calls yield again after yield returns false, the range statement
+// panics.
+func checkSeq(t *testing.T, call string, seq iter.Seq[graph.Edge], want []graph.Edge) {
+	t.Helper()
+	for _, use := range []string{"", " used again"} {
+		if got := slices.Collect(seq); !slices.Equal(got, want) {
+			t.Errorf("%s%s =\n%s\nwant\n%s", call, use, formatEdges(got), formatEdges(want))
+			return
+		}
+	}
+	for n := 1; n <= len(want); n++ {
+		var got []graph.Edge
+		for e := range seq {
+			got = append(got, e)
+			if len(got) == n {
+				break
+			}
+		}
+		if !slices.Equal(got, want[:n]) {
+			t.Errorf("%s stopped after %d edges =\n%s\nwant\n%s", call, n, formatEdges(got), formatEdges(want[:n]))
+		}
+	}
+}
+
+// TestOutInMatchOracle checks Out and In on each golden collection against
+// Edges: for each id, Out(id) holds the edges from id and In(id) the edges to
+// id, with the control edges first and then the MemberOf edges, each in the
+// order of Edges.
+func TestOutInMatchOracle(t *testing.T) {
+	for _, tc := range loadOracleCases(t) {
+		t.Run(tc.name, func(t *testing.T) {
+			g := graph.New(tc.c)
+			edges := slices.Collect(g.Edges())
+			ids := map[string]bool{}
+			for _, o := range tc.c.Objects {
+				ids[o.ObjectIdentifier] = true
+			}
+			for _, e := range edges {
+				ids[e.From] = true
+				ids[e.To] = true
+			}
+			for _, id := range slices.Sorted(maps.Keys(ids)) {
+				want := controlFirst(edges, func(e graph.Edge) bool { return e.From == id })
+				if got := slices.Collect(g.Out(id)); !slices.Equal(got, want) {
+					t.Errorf("Out(%q) =\n%s\nwant\n%s", id, formatEdges(got), formatEdges(want))
+				}
+				want = controlFirst(edges, func(e graph.Edge) bool { return e.To == id })
+				if got := slices.Collect(g.In(id)); !slices.Equal(got, want) {
+					t.Errorf("In(%q) =\n%s\nwant\n%s", id, formatEdges(got), formatEdges(want))
+				}
+			}
+		})
+	}
+}
+
+// controlFirst returns the edges for which keep returns true, the control
+// edges first and then the MemberOf edges, each in their order in edges.
+func controlFirst(edges []graph.Edge, keep func(graph.Edge) bool) []graph.Edge {
+	var control, member []graph.Edge
+	for _, e := range edges {
+		switch {
+		case !keep(e):
+		case e.Relationship == graph.MemberOf:
+			member = append(member, e)
+		default:
+			control = append(control, e)
+		}
+	}
+	return append(control, member...)
 }
 
 // formatEdges returns edges one per line.
