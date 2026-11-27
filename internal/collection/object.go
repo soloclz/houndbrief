@@ -7,6 +7,8 @@ import (
 )
 
 type properties struct {
+	Name                         string           `json:"name"`
+	SAMAccountName               string           `json:"samaccountname"`
 	SIDHistory                   []jsontext.Value `json:"sidhistory"`
 	EffectiveEKUs                []jsontext.Value `json:"effectiveekus"`
 	EKUs                         []jsontext.Value `json:"ekus"`
@@ -57,6 +59,7 @@ type sessions struct {
 // and the LocalAdmins, RemoteDesktopUsers, DcomUsers and PSRemoteUsers members
 // of a computer, which may be an object or an array.
 type entrySchema struct {
+	IsDeleted               bool
 	ObjectIdentifier        string
 	Properties              properties
 	ContainedBy             struct{}

@@ -115,6 +115,19 @@ func schemaCases() []schemaCase {
 		reject("/Properties/"+name, fmt.Sprintf(`"Properties": {"%s": "x"}`, name))
 	}
 
+	// The graph package reads these members.
+	accept(`"Properties": {"name": "ALICE@TEST.LOCAL", "samaccountname": "alice"}`)
+	accept(`"Properties": {"name": null, "samaccountname": null}`)
+	accept(`"Properties": {"Name": 5, "SAMAccountName": 5}`)
+	reject("/Properties/name", `"Properties": {"name": 5}`)
+	reject("/Properties/samaccountname", `"Properties": {"samaccountname": ["alice"]}`)
+	accept(`"IsDeleted": true`)
+	accept(`"IsDeleted": false`)
+	accept(`"IsDeleted": null`)
+	accept(`"isdeleted": "true"`)
+	reject("/IsDeleted", `"IsDeleted": "true"`)
+	reject("/IsDeleted", `"IsDeleted": 1`)
+
 	// Local group members of a computer may be an object (BloodHound CE) or
 	// an array (BloodHound 4). They are checked in a later milestone.
 	for _, name := range gpoChangeLists[:4] {
