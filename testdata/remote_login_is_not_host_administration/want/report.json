@@ -782,13 +782,14 @@
         "state": "empty-unknown",
         "principals": [],
         "raw": {
+          "ObjectIdentifier": "S-1-5-21-1-1-1-2001-544",
           "Collected": true,
           "Results": []
         },
         "evidence": {
           "source_file": "t_computers.json",
           "object_id": "S-1-5-21-1-1-1-2001",
-          "field": "LocalAdmins"
+          "field": "LocalGroups[0]"
         }
       },
       {
@@ -809,6 +810,7 @@
           }
         ],
         "raw": {
+          "ObjectIdentifier": "S-1-5-21-1-1-1-2001-555",
           "Collected": true,
           "Results": [
             {
@@ -819,7 +821,7 @@
         "evidence": {
           "source_file": "t_computers.json",
           "object_id": "S-1-5-21-1-1-1-2001",
-          "field": "RemoteDesktopUsers"
+          "field": "LocalGroups[1]"
         }
       }
     ],
@@ -1116,7 +1118,7 @@
         },
         {
           "kind": "computer",
-          "field": "LocalAdmins.Collected",
+          "field": "LocalGroups[].Collected",
           "object_count": 1,
           "status": "query-outlet",
           "outlet": "local access",
@@ -1124,13 +1126,27 @@
             {
               "source_file": "t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
-              "field": "LocalAdmins.Collected"
+              "field": "LocalGroups[].Collected"
             }
           ]
         },
         {
           "kind": "computer",
-          "field": "LocalAdmins.Results",
+          "field": "LocalGroups[].ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "local access",
+          "examples": [
+            {
+              "source_file": "t_computers.json",
+              "object_id": "S-1-5-21-1-1-1-2001",
+              "field": "LocalGroups[].ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "computer",
+          "field": "LocalGroups[].Results",
           "object_count": 1,
           "status": "raw-only",
           "outlet": "object",
@@ -1138,7 +1154,21 @@
             {
               "source_file": "t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
-              "field": "LocalAdmins.Results"
+              "field": "LocalGroups[].Results"
+            }
+          ]
+        },
+        {
+          "kind": "computer",
+          "field": "LocalGroups[].Results[].ObjectIdentifier",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "local access",
+          "examples": [
+            {
+              "source_file": "t_computers.json",
+              "object_id": "S-1-5-21-1-1-1-2001",
+              "field": "LocalGroups[].Results[].ObjectIdentifier"
             }
           ]
         },
@@ -1167,34 +1197,6 @@
               "source_file": "t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
               "field": "Properties.name"
-            }
-          ]
-        },
-        {
-          "kind": "computer",
-          "field": "RemoteDesktopUsers.Collected",
-          "object_count": 1,
-          "status": "query-outlet",
-          "outlet": "local access",
-          "examples": [
-            {
-              "source_file": "t_computers.json",
-              "object_id": "S-1-5-21-1-1-1-2001",
-              "field": "RemoteDesktopUsers.Collected"
-            }
-          ]
-        },
-        {
-          "kind": "computer",
-          "field": "RemoteDesktopUsers.Results[].ObjectIdentifier",
-          "object_count": 1,
-          "status": "query-outlet",
-          "outlet": "local access",
-          "examples": [
-            {
-              "source_file": "t_computers.json",
-              "object_id": "S-1-5-21-1-1-1-2001",
-              "field": "RemoteDesktopUsers.Results[].ObjectIdentifier"
             }
           ]
         },

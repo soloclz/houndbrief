@@ -133,11 +133,10 @@ func schemaCases() []schemaCase {
 	reject("/PrimaryGroupSID", `"PrimaryGroupSID": 513`)
 	reject("/PrimaryGroupSID", `"PrimaryGroupSID": ["S-1-5-21-1-1-1-513"]`)
 
-	// Local group members of a computer may be an object (BloodHound CE) or
-	// an array (BloodHound 4). They are checked in a later milestone.
+	// The BloodHound 4 members for the local groups of a computer are not
+	// read, so any value is accepted.
 	for _, name := range gpoChangeLists[:4] {
-		accept(fmt.Sprintf(`"%s": {"Collected": true, "Results": [{"ObjectIdentifier": "S-1"}]}`, name))
-		accept(fmt.Sprintf(`"%s": [{"ObjectIdentifier": "S-1"}]`, name))
+		accept(fmt.Sprintf(`"%s": 5`, name))
 	}
 	return cases
 }

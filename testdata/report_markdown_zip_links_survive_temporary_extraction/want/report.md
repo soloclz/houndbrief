@@ -54,4 +54,4 @@ alice
 
 ## Recorded local access
 
-- WS01.TEST.LOCAL AdminTo: recorded alice [[outer \[raw\]&amp;&lt;review&gt;/inner (capture)/t\_computers.json](../input/outer%20%5Braw%5D%26%3Creview%3E/inner%20%28capture%29/t_computers.json):S-1-5-21-1-1-1-2001:LocalAdmins]
+- WS01.TEST.LOCAL AdminTo: recorded alice [[outer \[raw\]&amp;&lt;review&gt;/inner (capture)/t\_computers.json](../input/outer%20%5Braw%5D%26%3Creview%3E/inner%20%28capture%29/t_computers.json):S-1-5-21-1-1-1-2001:LocalGroups[0]]

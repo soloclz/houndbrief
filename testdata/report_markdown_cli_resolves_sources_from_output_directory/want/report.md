@@ -54,4 +54,4 @@ alice
 
 ## Recorded local access
 
-- WS01.TEST.LOCAL AdminTo: recorded alice [[nested \[raw\]/t\_computers.json](../input/nested%20%5Braw%5D/t_computers.json):S-1-5-21-1-1-1-2001:LocalAdmins]
+- WS01.TEST.LOCAL AdminTo: recorded alice [[nested \[raw\]/t\_computers.json](../input/nested%20%5Braw%5D/t_computers.json):S-1-5-21-1-1-1-2001:LocalGroups[0]]

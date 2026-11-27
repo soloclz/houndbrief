@@ -477,6 +477,7 @@
           }
         ],
         "raw": {
+          "ObjectIdentifier": "S-1-5-21-1-1-1-2001-544",
           "Collected": true,
           "Results": [
             {
@@ -488,7 +489,7 @@
         "evidence": {
           "source_file": "t_computers.json",
           "object_id": "S-1-5-21-1-1-1-2001",
-          "field": "LocalAdmins"
+          "field": "LocalGroups[0]"
         }
       }
     ],
@@ -760,7 +761,7 @@
         },
         {
           "kind": "computer",
-          "field": "LocalAdmins.Collected",
+          "field": "LocalGroups[].Collected",
           "object_count": 1,
           "status": "query-outlet",
           "outlet": "local access",
@@ -768,13 +769,13 @@
             {
               "source_file": "t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
-              "field": "LocalAdmins.Collected"
+              "field": "LocalGroups[].Collected"
             }
           ]
         },
         {
           "kind": "computer",
-          "field": "LocalAdmins.Results[].ObjectIdentifier",
+          "field": "LocalGroups[].ObjectIdentifier",
           "object_count": 1,
           "status": "query-outlet",
           "outlet": "local access",
@@ -782,13 +783,13 @@
             {
               "source_file": "t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
-              "field": "LocalAdmins.Results[].ObjectIdentifier"
+              "field": "LocalGroups[].ObjectIdentifier"
             }
           ]
         },
         {
           "kind": "computer",
-          "field": "LocalAdmins.Results[].ObjectType",
+          "field": "LocalGroups[].Results[].ObjectIdentifier",
           "object_count": 1,
           "status": "query-outlet",
           "outlet": "local access",
@@ -796,7 +797,21 @@
             {
               "source_file": "t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
-              "field": "LocalAdmins.Results[].ObjectType"
+              "field": "LocalGroups[].Results[].ObjectIdentifier"
+            }
+          ]
+        },
+        {
+          "kind": "computer",
+          "field": "LocalGroups[].Results[].ObjectType",
+          "object_count": 1,
+          "status": "query-outlet",
+          "outlet": "local access",
+          "examples": [
+            {
+              "source_file": "t_computers.json",
+              "object_id": "S-1-5-21-1-1-1-2001",
+              "field": "LocalGroups[].Results[].ObjectType"
             }
           ]
         },

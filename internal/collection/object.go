@@ -55,9 +55,9 @@ type sessions struct {
 // does not name are not checked, and member names are case-sensitive.
 // struct{} accepts any object and []jsontext.Value any array.
 //
-// Not checked yet: null elements of an array, which decode to zero values,
-// and the LocalAdmins, RemoteDesktopUsers, DcomUsers and PSRemoteUsers members
-// of a computer, which may be an object or an array.
+// Not checked yet: null elements of an array, which decode to zero values.
+// The LocalAdmins, RemoteDesktopUsers, DcomUsers and PSRemoteUsers members of
+// a computer, which BloodHound 4 collectors write, are not read.
 type entrySchema struct {
 	IsDeleted               bool
 	ObjectIdentifier        string

@@ -46,8 +46,8 @@ dave
 
 ## Recorded local access
 
-- WS01.TEST.LOCAL AdminTo: empty-unknown  [[t\_computers.json](../input/t_computers.json):S-1-5-21-1-1-1-2001:LocalAdmins]
-- WS01.TEST.LOCAL CanRDP: recorded alice [[t\_computers.json](../input/t_computers.json):S-1-5-21-1-1-1-2001:RemoteDesktopUsers]
+- WS01.TEST.LOCAL AdminTo: empty-unknown  [[t\_computers.json](../input/t_computers.json):S-1-5-21-1-1-1-2001:LocalGroups[0]]
+- WS01.TEST.LOCAL CanRDP: recorded alice [[t\_computers.json](../input/t_computers.json):S-1-5-21-1-1-1-2001:LocalGroups[1]]
 
 ## Recorded sessions
 
