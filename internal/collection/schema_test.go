@@ -127,6 +127,11 @@ func schemaCases() []schemaCase {
 	accept(`"isdeleted": "true"`)
 	reject("/IsDeleted", `"IsDeleted": "true"`)
 	reject("/IsDeleted", `"IsDeleted": 1`)
+	accept(`"PrimaryGroupSID": "S-1-5-21-1-1-1-513"`)
+	accept(`"PrimaryGroupSID": null`)
+	accept(`"primarygroupsid": 513`)
+	reject("/PrimaryGroupSID", `"PrimaryGroupSID": 513`)
+	reject("/PrimaryGroupSID", `"PrimaryGroupSID": ["S-1-5-21-1-1-1-513"]`)
 
 	// Local group members of a computer may be an object (BloodHound CE) or
 	// an array (BloodHound 4). They are checked in a later milestone.

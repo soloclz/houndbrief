@@ -82,7 +82,8 @@ type entrySchema struct {
 	CARegistryData          struct {
 		CASecurity struct{ Data []struct{} }
 	}
-	HasSIDHistory []jsontext.Value
+	HasSIDHistory   []jsontext.Value
+	PrimaryGroupSID string
 }
 
 // An Object is one entry of a collection file's data array.

@@ -149,27 +149,22 @@ func TestGraphType(t *testing.T) {
 // collection package checks them.
 const legacyCases = 28
 
-// TestGraphMatchesOracle compares the Graph of each golden collection with
-// the names, kinds and states that report.json gives for object references:
-//   - every {"id", "name", "kind", "resolved"} object gives the
-//     QualifiedName and Type of id, and whether the Graph has it;
-//   - each recorded_edges row gives the Name, Type and Deleted state of
-//     from_id and to_id, and whether the Graph has them;
-//   - each targets row gives the Name and Type of id.
-//
-// report.json writes a type as a kind, as reportKinds gives it.
-//
-// It also checks that the Graph holds the kept record of each RustHound-CE
-// placeholder that Load dropped, and not the placeholder.
-func TestGraphMatchesOracle(t *testing.T) {
+// An oracleCase is a golden collection that Load accepts, with its
+// report.json decoded into JSON values.
+type oracleCase struct {
+	name   string
+	c      collection.Collection
+	report map[string]any
+}
+
+// loadOracleCases loads every golden case that has a report.json. It
+// skips the legacyCases cases that Load rejects as duplicates, and checks
+// their number.
+func loadOracleCases(t *testing.T) []oracleCase {
+	t.Helper()
 	reports, err := filepath.Glob("../../testdata/*/want/report.json")
 	if err != nil {
 		t.Fatal(err)
-	}
-	type oracleCase struct {
-		name   string
-		c      collection.Collection
-		report any
 	}
 	var cases []oracleCase
 	legacy := 0
@@ -188,7 +183,7 @@ func TestGraphMatchesOracle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var report any
+		var report map[string]any
 		if err := json.Unmarshal(raw, &report); err != nil {
 			t.Fatalf("%s: %v", reportPath, err)
 		}
@@ -197,8 +192,23 @@ func TestGraphMatchesOracle(t *testing.T) {
 	if legacy != legacyCases {
 		t.Errorf("Load rejects %d report.json cases as duplicates, want %d", legacy, legacyCases)
 	}
+	return cases
+}
 
-	for _, tc := range cases {
+// TestGraphMatchesOracle compares the Graph of each golden collection with
+// the names, kinds and states that report.json gives for object references:
+//   - every {"id", "name", "kind", "resolved"} object gives the
+//     QualifiedName and Type of id, and whether the Graph has it;
+//   - each recorded_edges row gives the Name, Type and Deleted state of
+//     from_id and to_id, and whether the Graph has them;
+//   - each targets row gives the Name and Type of id.
+//
+// report.json writes a type as a kind, as reportKinds gives it.
+//
+// It also checks that the Graph holds the kept record of each RustHound-CE
+// placeholder that Load dropped, and not the placeholder.
+func TestGraphMatchesOracle(t *testing.T) {
+	for _, tc := range loadOracleCases(t) {
 		t.Run(tc.name, func(t *testing.T) {
 			g := graph.New(tc.c)
 			check := oracleChecker{t: t, g: g}
@@ -214,7 +224,7 @@ func TestGraphMatchesOracle(t *testing.T) {
 			}
 
 			check.refs("", tc.report)
-			report := tc.report.(map[string]any)
+			report := tc.report
 			for i, row := range list(report["recorded_edges"]) {
 				row := row.(map[string]any)
 				for _, end := range []string{"from", "to"} {

@@ -1,14 +1,19 @@
 // Package graph indexes the objects of a loaded collection by
-// ObjectIdentifier, for the analyses of the report.
+// ObjectIdentifier, and records the edges between them, for the analyses of
+// the report.
 package graph
 
 import (
 	"cmp"
 	"encoding/json/v2"
 	"fmt"
+	"iter"
 
 	"github.com/free8ear/houndbrief/internal/collection"
 )
+
+// MemberOf is the Relationship of an Edge from a member to its group.
+const MemberOf = "MemberOf"
 
 type node struct {
 	Object        collection.Object
@@ -17,12 +22,24 @@ type node struct {
 	Deleted       bool
 }
 
-// A Graph holds the objects of a collection. Its methods take an
-// ObjectIdentifier, which can also name an object that is not in the
+// An Edge is a relationship from one object to another that the collection
+// records. From and To are ObjectIdentifiers, and either one can name an
+// object that is not in the collection.
+type Edge struct {
+	From, To string
+
+	// Relationship is the RightName of the ACE that gives the edge, or
+	// MemberOf.
+	Relationship string
+}
+
+// A Graph holds the objects of a collection and their edges. Its methods take
+// an ObjectIdentifier, which can also name an object that is not in the
 // collection, such as the principal of an ACE that the collector did not
 // collect. Each method says what it returns for such an id.
 type Graph struct {
 	nodeMap map[string]node
+	edges   []Edge
 }
 
 // New returns the Graph of c.Objects. The RustHound-CE placeholders in
@@ -30,25 +47,63 @@ type Graph struct {
 // the JSON types of the members that New reads.
 func New(c collection.Collection) *Graph {
 	g := Graph{nodeMap: make(map[string]node)}
+	seen := make(map[Edge]bool)
+	add := func(e Edge) {
+		if !seen[e] {
+			g.edges = append(g.edges, e)
+			seen[e] = true
+		}
+	}
 	for _, o := range c.Objects {
-		var p struct {
-			IsDeleted  bool
-			Properties struct {
+		var decoded struct {
+			IsDeleted       bool
+			PrimaryGroupSID string
+			Properties      struct {
 				SAMAccountName string `json:"samaccountname"`
 				Name           string `json:"name"`
+			}
+
+			Aces []struct {
+				PrincipalSID string
+				RightName    string
+			}
+
+			Members []struct {
+				ObjectIdentifier string
 			}
 		}
 
 		n := node{Object: o}
 
-		if err := json.Unmarshal(o.Raw, &p); err != nil {
+		if err := json.Unmarshal(o.Raw, &decoded); err != nil {
 			panic(fmt.Errorf("%s: %w", o.Path, err))
 		}
 
-		n.Name = cmp.Or(p.Properties.SAMAccountName, p.Properties.Name, o.ObjectIdentifier)
-		n.QualifiedName = cmp.Or(p.Properties.Name, n.Name)
-		n.Deleted = p.IsDeleted
+		n.Name = cmp.Or(decoded.Properties.SAMAccountName, decoded.Properties.Name, o.ObjectIdentifier)
+		n.QualifiedName = cmp.Or(decoded.Properties.Name, n.Name)
+		n.Deleted = decoded.IsDeleted
 		g.nodeMap[o.ObjectIdentifier] = n
+
+		for _, ace := range decoded.Aces {
+			if ace.PrincipalSID == "" || !isControlRight(ace.RightName) {
+				continue
+			}
+			add(Edge{From: ace.PrincipalSID, To: o.ObjectIdentifier, Relationship: ace.RightName})
+		}
+
+		switch o.Type {
+		case "groups":
+			for _, member := range decoded.Members {
+				if member.ObjectIdentifier == "" {
+					continue
+				}
+				add(Edge{From: member.ObjectIdentifier, To: o.ObjectIdentifier, Relationship: MemberOf})
+			}
+		case "users", "computers":
+			if decoded.PrimaryGroupSID != "" {
+				add(Edge{From: o.ObjectIdentifier, To: decoded.PrimaryGroupSID, Relationship: MemberOf})
+			}
+		}
 	}
 	return &g
 }
@@ -97,6 +152,54 @@ func (g *Graph) QualifiedName(id string) string {
 func (g *Graph) Deleted(id string) bool {
 	if node, ok := g.nodeMap[id]; ok {
 		return node.Deleted
+	}
+	return false
+}
+
+// Edges returns the edges of the Graph, each once. They come from the
+// objects in the order of the Collection.Objects that New took, and from
+// each object in this order:
+//   - for each ACE in Aces whose RightName is a control right, an edge from
+//     its PrincipalSID to the object;
+//   - for a group, an edge from each member in Members to the group;
+//   - for a user or a computer, an edge from the object to its
+//     PrimaryGroupSID.
+//
+// An empty PrincipalSID, member ObjectIdentifier or PrimaryGroupSID gives no
+// edge. If an edge occurs more than once, Edges keeps the first one.
+func (g *Graph) Edges() iter.Seq[Edge] {
+	return func(yield func(Edge) bool) {
+		for _, e := range g.edges {
+			if !yield(e) {
+				return
+			}
+		}
+	}
+}
+
+// isControlRight reports whether the ACE right name gives control of the
+// object. Names are case-sensitive. Replication rights such as GetChangesAll
+// are not control rights: the report finds DCSync from the Aces of the
+// domains.
+func isControlRight(name string) bool {
+	switch name {
+	case "GenericAll",
+		"GenericWrite",
+		"WriteDacl",
+		"WriteOwner",
+		"Owns",
+		"AllExtendedRights",
+		"ForceChangePassword",
+		"AddMember",
+		"AddSelf",
+		"AddKeyCredentialLink",
+		"WriteAccountRestrictions",
+		"WriteSPN",
+		"ReadLAPSPassword",
+		"ReadGMSAPassword",
+		"AddAllowedToAct",
+		"WriteAllowedToAct":
+		return true
 	}
 	return false
 }
