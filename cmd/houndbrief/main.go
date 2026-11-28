@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"flag"
 	"fmt"
@@ -8,6 +10,9 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/free8ear/houndbrief/internal/collection"
+	"github.com/free8ear/houndbrief/internal/report"
 )
 
 const usage = "usage: houndbrief [--format text|md|json] [-o FILE] <collection>"
@@ -76,7 +81,7 @@ func parseArgs(args []string) (config, error) {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	_, err := parseArgs(args)
+	cfg, err := parseArgs(args)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			fmt.Fprintln(stdout, usage)
@@ -87,9 +92,49 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if cfg.format != "json" {
+		fmt.Fprintf(stderr, "houndbrief: --format %s is not implemented yet; use --format json\n", cfg.format)
+		return 2
+	}
+
+	c, err := load(cfg.path)
+	if err != nil {
+		fmt.Fprintf(stderr, "houndbrief: %v\n", err)
+		return 1
+	}
+	r := report.Build(c)
+	result, err := json.Marshal(r, json.Deterministic(true), jsontext.WithIndent("  "))
+	if err != nil {
+		fmt.Fprintf(stderr, "houndbrief: %v\n", err)
+		return 1
+	}
+	result = append(result, '\n')
+
+	if cfg.output == "" || cfg.output == "-" {
+		_, err := stdout.Write(result)
+		if err != nil {
+			fmt.Fprintf(stderr, "houndbrief: %v\n", err)
+			return 1
+		}
+	} else {
+		if err := os.WriteFile(cfg.output, result, 0o644); err != nil {
+			fmt.Fprintf(stderr, "houndbrief: %v\n", err)
+			return 1
+		}
+	}
+
 	return 0
 }
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func load(path string) (collection.Collection, error) {
+	src, err := collection.Open(path)
+	if err != nil {
+		return collection.Collection{}, err
+	}
+	defer src.Close()
+	return collection.Load(src)
 }

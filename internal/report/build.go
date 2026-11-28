@@ -1,5 +1,6 @@
-// Package report builds the report of a loaded collection. json.Marshal of a
-// Report gives the JSON form of the report.
+// Package report builds the report of a loaded collection. The JSON form of
+// the report is the encoding of a Report by encoding/json/v2, which writes an
+// empty slice or map as [] or {}.
 package report
 
 import (
