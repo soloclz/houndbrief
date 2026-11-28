@@ -1,6 +1,7 @@
 package report_test
 
 import (
+	"encoding/json/jsontext"
 	"regexp"
 	"slices"
 	"testing"
@@ -11,7 +12,16 @@ import (
 
 func TestBuildWarnings(t *testing.T) {
 	object := func(typ collection.Type, id string) collection.Object {
-		return collection.Object{File: collection.File{Type: typ, Path: "x_" + string(typ) + ".json"}, ObjectIdentifier: id}
+		return collection.Object{
+			File:             collection.File{Type: typ, Path: "x_" + string(typ) + ".json"},
+			ObjectIdentifier: id,
+			Raw:              jsontext.Value(`{"ObjectIdentifier": "` + id + `"}`),
+		}
+	}
+	// withRaw returns o with the entry raw.
+	withRaw := func(o collection.Object, raw string) collection.Object {
+		o.Raw = jsontext.Value(raw)
+		return o
 	}
 	users := object("users", "S-1-5-21-1-1-1-1101")
 	groups := object("groups", "S-1-5-21-1-1-1-512")
@@ -24,6 +34,7 @@ func TestBuildWarnings(t *testing.T) {
 	version := func(path string, v uint64) collection.ParsedFile {
 		return withMeta(path, &collection.Meta{Version: new(v)})
 	}
+	complete := []collection.Object{users, groups, domains, computers}
 
 	tests := []struct {
 		name string
@@ -37,7 +48,7 @@ func TestBuildWarnings(t *testing.T) {
 				withMeta("b_users.json", &collection.Meta{}),
 				{File: collection.File{Type: "groups", Path: "c_groups.json"}},
 			},
-			Objects: []collection.Object{users, groups, domains, computers},
+			Objects: complete,
 		}, `[]`},
 		{"empty collection", collection.Collection{}, `[
 			"users collection is missing or empty; roast and user-path results are incomplete",
@@ -52,6 +63,33 @@ func TestBuildWarnings(t *testing.T) {
 		}, `[
 			"RustHound builtin placeholders normalized (1): EXAMPLE.TEST-S-1-5-32-544; kept populated records and ignored matching empty defaults; original files and metadata counts unchanged",
 			"groups collection is missing or empty; membership paths are incomplete"
+		]`},
+		// Only a domain whose Trusts has an element has trusts.
+		{"no trusts", collection.Collection{
+			Objects: []collection.Object{
+				withRaw(users, `{"ObjectIdentifier": "S-1-5-21-1-1-1-1101", "Trusts": [{}]}`),
+				groups,
+				computers,
+				withRaw(domains, `{"ObjectIdentifier": "S-1-5-21-1-1-1", "Trusts": []}`),
+				withRaw(object("domains", "S-1-5-21-2-2-2"), `{"ObjectIdentifier": "S-1-5-21-2-2-2", "Trusts": null}`),
+				object("domains", "S-1-5-21-3-3-3"),
+			},
+		}, `[
+			"3 domains loaded, but trust traversal is not modeled"
+		]`},
+		// Load does not check the other members of a trust, so a number that
+		// no Go number type holds is valid here.
+		{"trusts", collection.Collection{
+			Objects: []collection.Object{
+				users,
+				groups,
+				computers,
+				withRaw(domains, `{"ObjectIdentifier": "S-1-5-21-1-1-1", "Trusts": [{"TargetDomainSid": "S-1-5-21-2-2-2", "Other": 1e400}]}`),
+				withRaw(object("domains", "S-1-5-21-2-2-2"), `{"ObjectIdentifier": "S-1-5-21-2-2-2", "Trusts": [{}]}`),
+			},
+		}, `[
+			"2 domains loaded, but trust traversal is not modeled",
+			"Trusts are present in domain objects but trust traversal is not analyzed"
 		]`},
 		{"each warning", collection.Collection{
 			Files: []collection.ParsedFile{
@@ -70,7 +108,7 @@ func TestBuildWarnings(t *testing.T) {
 				groups,
 				domains,
 				object("domains", "S-1-5-21-2-2-2"),
-				object("domains", "S-1-5-21-3-3-3"),
+				withRaw(object("domains", "S-1-5-21-3-3-3"), `{"ObjectIdentifier": "S-1-5-21-3-3-3", "Trusts": [{}]}`),
 			},
 			Placeholders: []collection.Object{
 				placeholder("EXAMPLE.TEST-S-1-5-32-555"),
@@ -82,7 +120,8 @@ func TestBuildWarnings(t *testing.T) {
 			"unverified JSON schema versions: 0, 3, 99; loading known fields does not establish compatibility",
 			"users collection is missing or empty; roast and user-path results are incomplete",
 			"computers collection is missing or empty; delegation, domain controller, session and user-rights results are incomplete",
-			"3 domains loaded, but trust traversal is not modeled"
+			"3 domains loaded, but trust traversal is not modeled",
+			"Trusts are present in domain objects but trust traversal is not analyzed"
 		]`},
 	}
 	for _, tt := range tests {
@@ -112,9 +151,8 @@ var skippedWarnings = []*regexp.Regexp{
 	regexp.MustCompile(`^local-group collection was attempted on `),
 	regexp.MustCompile(` came back with no members `),
 	regexp.MustCompile(` reported FailureReason with Collected=false: `),
-	// M3.3.
+	// houndbrief does not handle RustHound-CE versions before v2.5.20.
 	regexp.MustCompile(`^RustHound-CE v2\.5\.12 writes meta\.methods=0 `),
-	regexp.MustCompile(`^Trusts are present in domain objects `),
 	// M7.
 	regexp.MustCompile(`^\d+ field paths have no dedicated query outlet; `),
 }

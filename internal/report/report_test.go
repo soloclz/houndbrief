@@ -72,12 +72,12 @@ func TestBuildCollection(t *testing.T) {
 		},
 		Unhandled: []string{"a.json", "a/b.json", "z.json"},
 		Objects: []collection.Object{
-			{File: users, ObjectIdentifier: "S-1-5-21-1-1-1-1101"},
-			{File: users, ObjectIdentifier: "S-1-5-21-1-1-1-1102"},
-			{File: groups, ObjectIdentifier: "S-1-5-21-1-1-1-512"},
+			{File: users, ObjectIdentifier: "S-1-5-21-1-1-1-1101", Raw: jsontext.Value(`{"ObjectIdentifier": "S-1-5-21-1-1-1-1101"}`)},
+			{File: users, ObjectIdentifier: "S-1-5-21-1-1-1-1102", Raw: jsontext.Value(`{"ObjectIdentifier": "S-1-5-21-1-1-1-1102"}`)},
+			{File: groups, ObjectIdentifier: "S-1-5-21-1-1-1-512", Raw: jsontext.Value(`{"ObjectIdentifier": "S-1-5-21-1-1-1-512"}`)},
 		},
 		Placeholders: []collection.Object{
-			{File: groups, ObjectIdentifier: "S-1-5-21-1-1-1-512"},
+			{File: groups, ObjectIdentifier: "S-1-5-21-1-1-1-512", Raw: jsontext.Value(`{"ObjectIdentifier": "S-1-5-21-1-1-1-512"}`)},
 		},
 	}
 	tests := []struct {

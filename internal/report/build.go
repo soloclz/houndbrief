@@ -3,6 +3,7 @@
 package report
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"slices"
@@ -101,6 +102,7 @@ func buildCollectionAndWarnings(c collection.Collection) (Collection, []string) 
 	col.Metadata = make(map[string]collection.Meta)
 	col.Files = make(map[collection.Type]int)
 	domains := 0
+	hasDomainTrusts := false
 	for _, o := range c.Objects {
 		switch o.Type {
 		case "users":
@@ -111,6 +113,14 @@ func buildCollectionAndWarnings(c collection.Collection) (Collection, []string) 
 			col.Computers++
 		case "domains":
 			domains++
+			var d struct{ Trusts []struct{} }
+
+			if err := json.Unmarshal(o.Raw, &d); err != nil {
+				panic(fmt.Errorf("%s: %w", o.Path, err))
+			}
+			if len(d.Trusts) > 0 {
+				hasDomainTrusts = true
+			}
 		}
 	}
 
@@ -174,6 +184,10 @@ func buildCollectionAndWarnings(c collection.Collection) (Collection, []string) 
 	if domains > 1 {
 		w := fmt.Sprintf("%d domains loaded, but trust traversal is not modeled", domains)
 		warnings = append(warnings, w)
+	}
+
+	if hasDomainTrusts {
+		warnings = append(warnings, "Trusts are present in domain objects but trust traversal is not analyzed")
 	}
 	return col, warnings
 }
