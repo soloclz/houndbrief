@@ -9,6 +9,7 @@ import (
 type properties struct {
 	Name                         string           `json:"name"`
 	SAMAccountName               string           `json:"samaccountname"`
+	DontReqPreAuth               bool             `json:"dontreqpreauth"`
 	SIDHistory                   []jsontext.Value `json:"sidhistory"`
 	EffectiveEKUs                []jsontext.Value `json:"effectiveekus"`
 	EKUs                         []jsontext.Value `json:"ekus"`

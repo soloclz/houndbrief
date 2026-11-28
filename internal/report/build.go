@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/free8ear/houndbrief/internal/collection"
+	"github.com/free8ear/houndbrief/internal/graph"
 )
 
 // Collection tells what files and objects a collection holds.
@@ -84,6 +85,14 @@ type Analysis struct {
 type Report struct {
 	Collection Collection `json:"collection"`
 	Analysis   Analysis   `json:"analysis"`
+
+	// ASREPRoastable holds the names of the users that are not deleted and
+	// whose dontreqpreauth property is true, in the order of
+	// collection.Collection.Objects. Such a user does not need Kerberos
+	// pre-authentication, so any user can get an AS-REP for it and try to
+	// crack its password offline. A name is the one that graph.Graph.Name
+	// gives.
+	ASREPRoastable []string `json:"asreproastable"`
 }
 
 // Build returns the report of c.
@@ -91,6 +100,8 @@ func Build(c collection.Collection) Report {
 	r := Report{}
 	col, warnings := buildCollectionAndWarnings(c)
 
+	g := graph.New(c)
+	r.ASREPRoastable = buildASREPRoastable(c, g)
 	r.Collection = col
 	r.Analysis.Scope = scope
 	r.Analysis.Warnings = warnings
@@ -191,6 +202,32 @@ func buildCollectionAndWarnings(c collection.Collection) (Collection, []string) 
 		warnings = append(warnings, "Trusts are present in domain objects but trust traversal is not analyzed")
 	}
 	return col, warnings
+}
+
+func buildASREPRoastable(c collection.Collection, g *graph.Graph) []string {
+	var result []string
+	for _, o := range c.Objects {
+		if o.Type != "users" || g.Deleted(o.ObjectIdentifier) {
+			continue
+		}
+
+		var obj struct {
+			Properties struct {
+				DontReqPreAuth bool `json:"dontreqpreauth"`
+			}
+		}
+
+		if err := json.Unmarshal(o.Raw, &obj); err != nil {
+			panic(fmt.Errorf("%s: %w", o.Path, err))
+		}
+
+		if !obj.Properties.DontReqPreAuth {
+			continue
+		}
+
+		result = append(result, g.Name(o.ObjectIdentifier))
+	}
+	return result
 }
 
 func mapFunc[T any, U any](slice []T, fn func(T) U) []U {

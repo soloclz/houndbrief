@@ -133,6 +133,14 @@ func schemaCases() []schemaCase {
 	reject("/PrimaryGroupSID", `"PrimaryGroupSID": 513`)
 	reject("/PrimaryGroupSID", `"PrimaryGroupSID": ["S-1-5-21-1-1-1-513"]`)
 
+	// The report package reads these members.
+	accept(`"Properties": {"dontreqpreauth": true}`)
+	accept(`"Properties": {"dontreqpreauth": false}`)
+	accept(`"Properties": {"dontreqpreauth": null}`)
+	accept(`"Properties": {"DontReqPreauth": 1}`)
+	reject("/Properties/dontreqpreauth", `"Properties": {"dontreqpreauth": 1}`)
+	reject("/Properties/dontreqpreauth", `"Properties": {"dontreqpreauth": "true"}`)
+
 	// The BloodHound 4 members for the local groups of a computer are not
 	// read, so any value is accepted.
 	for _, name := range gpoChangeLists[:4] {
