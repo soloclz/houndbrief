@@ -97,6 +97,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if cfg.output != "-" && sameFile(cfg.path, cfg.output) {
+		fmt.Fprintf(stderr, "houndbrief: output file %s is the collection %s; write the report to another file\n", cfg.output, cfg.path)
+		return 1
+	}
+
 	c, err := load(cfg.path)
 	if err != nil {
 		fmt.Fprintf(stderr, "houndbrief: %v\n", err)
@@ -137,4 +142,18 @@ func load(path string) (collection.Collection, error) {
 	}
 	defer src.Close()
 	return collection.Load(src)
+}
+
+func sameFile(path1, path2 string) bool {
+	info1, err := os.Stat(path1)
+	if err != nil {
+		return false
+	}
+
+	info2, err := os.Stat(path2)
+	if err != nil {
+		return false
+	}
+
+	return os.SameFile(info1, info2)
 }
