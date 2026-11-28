@@ -3,6 +3,12 @@
 package report
 
 import (
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+
 	"github.com/free8ear/houndbrief/internal/collection"
 )
 
@@ -27,35 +33,155 @@ type Collection struct {
 	Metadata map[string]collection.Meta `json:"metadata"`
 }
 
+// Scope tells what the analyses of the report cover. It is the same for each
+// report.
+type Scope struct {
+	// PathEdges are the kinds of edges that the paths of the report follow.
+	PathEdges []string `json:"path_edges"`
+
+	// SeparateFindings are the findings that the report gives apart from
+	// the paths.
+	SeparateFindings []string `json:"separate_findings"`
+
+	// NotModeled are the conditions that the analyses do not take into
+	// account. A path or finding that depends on one of them is not in the
+	// report.
+	NotModeled []string `json:"not_modeled"`
+}
+
+var scope = Scope{
+	PathEdges: []string{"ACL object control", "group membership"},
+	SeparateFindings: []string{
+		"Kerberoast", "AS-REP roast", "delegation", "DCSync",
+		"conditional routes with host/account/object states",
+		"sessions, SID history, user rights, policy scope, and AD CS conditions",
+	},
+	NotModeled: []string{
+		"domain/forest trust traversal",
+		"effective GPO application (candidate scope is reported separately)",
+		"verified AD CS certificate attack paths (recorded conditions are reported separately)",
+		"live session validity and credential availability",
+		"effective user rights and SID-filtering decisions",
+		"edge exploitation preconditions",
+		"effective access checks (deny ACEs and token restrictions)",
+		"Entra ID and hybrid identity",
+	},
+}
+
+// Analysis tells the scope of the analyses, and the limits of the
+// collection that the reader must know when a finding is not in the report.
+type Analysis struct {
+	Scope Scope `json:"scope"`
+
+	// Warnings holds one sentence for each limit of the collection, such as
+	// an object type that has no objects.
+	Warnings []string `json:"warnings"`
+}
+
 // A Report is the report of a collection.
 type Report struct {
 	Collection Collection `json:"collection"`
+	Analysis   Analysis   `json:"analysis"`
 }
 
 // Build returns the report of c.
 func Build(c collection.Collection) Report {
 	r := Report{}
-	r.Collection.Metadata = make(map[string]collection.Meta)
-	r.Collection.Files = make(map[collection.Type]int)
+	col, warnings := buildCollectionAndWarnings(c)
+
+	r.Collection = col
+	r.Analysis.Scope = scope
+	r.Analysis.Warnings = warnings
+
+	return r
+}
+
+func buildCollectionAndWarnings(c collection.Collection) (Collection, []string) {
+	col := Collection{}
+	col.Metadata = make(map[string]collection.Meta)
+	col.Files = make(map[collection.Type]int)
+	domains := 0
 	for _, o := range c.Objects {
 		switch o.Type {
 		case "users":
-			r.Collection.Users++
+			col.Users++
 		case "groups":
-			r.Collection.Groups++
+			col.Groups++
 		case "computers":
-			r.Collection.Computers++
+			col.Computers++
+		case "domains":
+			domains++
 		}
 	}
 
+	unverifiedVersionSet := make(map[uint64]bool)
 	for _, f := range c.Files {
-		r.Collection.Files[f.Type]++
+		col.Files[f.Type]++
 
 		if f.Meta != nil {
-			r.Collection.Metadata[f.Path] = *f.Meta
+			col.Metadata[f.Path] = *f.Meta
+			if f.Meta.Version != nil && (*f.Meta.Version < 4 || *f.Meta.Version > 6) {
+				unverifiedVersionSet[*f.Meta.Version] = true
+			}
 		}
 	}
 
-	r.Collection.Unhandled = c.Unhandled
-	return r
+	col.Unhandled = c.Unhandled
+
+	var warnings []string
+	if len(c.Placeholders) > 0 {
+		oids := mapFunc(c.Placeholders, func(o collection.Object) string {
+			return o.ObjectIdentifier
+		})
+
+		slices.Sort(oids)
+		w := fmt.Sprintf("RustHound builtin placeholders normalized (%d): %s; kept populated records and ignored matching empty defaults; original files and metadata counts unchanged", len(c.Placeholders), strings.Join(oids, ", "))
+		warnings = append(warnings, w)
+	}
+
+	if len(c.Unhandled) > 0 {
+		w := fmt.Sprintf("JSON files not analyzed: %s", strings.Join(c.Unhandled, ", "))
+		warnings = append(warnings, w)
+	}
+
+	if len(unverifiedVersionSet) > 0 {
+		unverifiedVersions := slices.Sorted(maps.Keys(unverifiedVersionSet))
+
+		versions := mapFunc(unverifiedVersions, func(v uint64) string {
+			return strconv.FormatUint(v, 10)
+		})
+
+		w := fmt.Sprintf("unverified JSON schema versions: %s; loading known fields does not establish compatibility", strings.Join(versions, ", "))
+		warnings = append(warnings, w)
+	}
+
+	if col.Users == 0 {
+		warnings = append(warnings, "users collection is missing or empty; roast and user-path results are incomplete")
+	}
+
+	if col.Groups == 0 {
+		warnings = append(warnings, "groups collection is missing or empty; membership paths are incomplete")
+	}
+
+	if domains == 0 {
+		warnings = append(warnings, "domains collection is missing or empty; DCSync detection is unavailable")
+	}
+
+	if col.Computers == 0 {
+		warnings = append(warnings, "computers collection is missing or empty; delegation, domain controller, session and user-rights results are incomplete")
+	}
+
+	if domains > 1 {
+		w := fmt.Sprintf("%d domains loaded, but trust traversal is not modeled", domains)
+		warnings = append(warnings, w)
+	}
+	return col, warnings
+}
+
+func mapFunc[T any, U any](slice []T, fn func(T) U) []U {
+	result := make([]U, len(slice))
+	for i, v := range slice {
+		result[i] = fn(v)
+	}
+	return result
 }

@@ -113,11 +113,11 @@ func TestBuildCollection(t *testing.T) {
 // because houndbrief does not support their RustHound-CE version.
 const legacyCases = 28
 
-// TestBuildCollectionMatchesOracle compares the collection member of each
-// golden report.json with Build. local_collections is not compared, because
-// houndbrief does not read local groups yet. JSON values are compared, and
-// member names follow houndbrief.
-func TestBuildCollectionMatchesOracle(t *testing.T) {
+// forEachGolden runs check as a subtest for each golden report.json case that
+// Load accepts, with the collection of the case and the decoded report.json.
+// It checks that Load rejects legacyCases of the cases as duplicates.
+func forEachGolden(t *testing.T, check func(t *testing.T, c collection.Collection, want map[string]any)) {
+	t.Helper()
 	reports, err := filepath.Glob("../../testdata/*/want/report.json")
 	if err != nil {
 		t.Fatal(err)
@@ -143,21 +143,31 @@ func TestBuildCollectionMatchesOracle(t *testing.T) {
 			if err := json.Unmarshal(raw, &want); err != nil {
 				t.Fatal(err)
 			}
-			wantCollection := want["collection"].(map[string]any)
-			delete(wantCollection, "local_collections")
-			// houndbrief names the unhandled_files member of bhq unhandled.
-			wantCollection["unhandled"] = wantCollection["unhandled_files"]
-			delete(wantCollection, "unhandled_files")
-
-			got := section(t, report.Build(c), "collection")
-			for _, d := range diffJSON("collection", got, wantCollection) {
-				t.Error(d)
-			}
+			check(t, c, want)
 		})
 	}
 	if legacy != legacyCases {
 		t.Errorf("Load rejects %d report.json cases as duplicates, want %d", legacy, legacyCases)
 	}
+}
+
+// TestBuildCollectionMatchesOracle compares the collection member of each
+// golden report.json with Build. local_collections is not compared, because
+// houndbrief does not read local groups yet. JSON values are compared, and
+// member names follow houndbrief.
+func TestBuildCollectionMatchesOracle(t *testing.T) {
+	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
+		wantCollection := want["collection"].(map[string]any)
+		delete(wantCollection, "local_collections")
+		// houndbrief names the unhandled_files member of bhq unhandled.
+		wantCollection["unhandled"] = wantCollection["unhandled_files"]
+		delete(wantCollection, "unhandled_files")
+
+		got := section(t, report.Build(c), "collection")
+		for _, d := range diffJSON("collection", got, wantCollection) {
+			t.Error(d)
+		}
+	})
 }
 
 // diffJSON returns one line for each difference between the JSON values got
