@@ -352,16 +352,28 @@ func oraclePointer(member string) string {
 	return b.String()
 }
 
+// typeRefusals are the error.txt cases that bhq rejects for a duplicate
+// ObjectIdentifier, but that Load rejects first for a member of the wrong JSON
+// type, which bhq does not check. Each maps to the path of the file and the
+// JSON pointer of the member.
+var typeRefusals = map[string]struct{ path, pointer string }{
+	// The second entry of the pair has "admincount": 0. Collectors write a
+	// bool.
+	"refuse_ambiguous_or_nonempty_duplicates_bool_as_int": {"sample_groups.json", "/Properties/admincount"},
+}
+
 // TestLoadRejectsOracle checks that Load rejects every golden case whose
 // error.txt reports a reason in scope: a bad envelope (invalid JSON or a bad
 // meta field), a collection with no objects, a duplicate ObjectIdentifier or
-// a container member of the wrong JSON type.
+// a container member of the wrong JSON type. A case in typeRefusals gives the
+// type error instead of the duplicate.
 func TestLoadRejectsOracle(t *testing.T) {
 	errorFiles, err := filepath.Glob("../../testdata/*/want/error.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ran := 0
+	refused := 0 // cases of typeRefusals
 	for _, errorPath := range errorFiles {
 		raw, err := os.ReadFile(errorPath)
 		if err != nil {
@@ -383,10 +395,22 @@ func TestLoadRejectsOracle(t *testing.T) {
 		}
 		ran++
 		caseDir := filepath.Dir(filepath.Dir(errorPath))
+		refusal, typeRefusal := typeRefusals[filepath.Base(caseDir)]
+		if typeRefusal {
+			refused++
+		}
 		t.Run(filepath.Base(caseDir), func(t *testing.T) {
 			_, err := Load(os.DirFS(filepath.Join(caseDir, "input")))
 			if err == nil {
 				t.Fatalf("Load succeeded, want an error like %q", msg)
+			}
+			if typeRefusal {
+				var semantic *json.SemanticError
+				if !errors.As(err, &semantic) || !strings.HasPrefix(err.Error(), refusal.path+": ") ||
+					string(semantic.JSONPointer) != refusal.pointer {
+					t.Errorf("Load error = %q, want a *json.SemanticError for %s in %s", err, refusal.pointer, refusal.path)
+				}
+				return
 			}
 			if want != nil && !errors.Is(err, want) {
 				t.Errorf("Load error = %q, want errors.Is(err, %v)", err, want)
@@ -417,5 +441,8 @@ func TestLoadRejectsOracle(t *testing.T) {
 	}
 	if ran == 0 {
 		t.Fatal("no in-scope error.txt case found under ../../testdata")
+	}
+	if refused != len(typeRefusals) {
+		t.Errorf("found %d of the %d cases of typeRefusals", refused, len(typeRefusals))
 	}
 }

@@ -81,6 +81,28 @@ type Analysis struct {
 	Warnings []string `json:"warnings"`
 }
 
+// A KerberoastableUser is a user that has a service principal name (SPN). Any
+// user can get a service ticket for the SPN, which is encrypted with a key
+// from the password of the user, and try to crack the password offline.
+type KerberoastableUser struct {
+	// Name is the name that graph.Graph.Name gives.
+	Name string `json:"name"`
+
+	// SPNs holds the Properties.serviceprincipalnames of the user.
+	SPNs []string `json:"spns"`
+
+	// AdminCount is Properties.admincount, which is true if AdminSDHolder
+	// protects the account, or protected it before.
+	AdminCount bool `json:"admincount"`
+
+	// Enabled is Properties.enabled, and PwdLastSet is Properties.pwdlastset,
+	// the time of the last password change in Unix seconds as the collector
+	// writes it. Each is nil if the entry does not have the member or has
+	// null.
+	Enabled    *bool  `json:"enabled"`
+	PwdLastSet *int64 `json:"pwdlastset"`
+}
+
 // A Report is the report of a collection.
 type Report struct {
 	Collection Collection `json:"collection"`
@@ -93,6 +115,12 @@ type Report struct {
 	// crack its password offline. A name is the one that graph.Graph.Name
 	// gives.
 	ASREPRoastable []string `json:"asreproastable"`
+
+	// Kerberoastable holds the users that are not deleted and whose hasspn
+	// property is true, in the order of collection.Collection.Objects. The
+	// krbtgt account is not in it, because AD sets its password to a random
+	// value.
+	Kerberoastable []KerberoastableUser `json:"kerberoastable"`
 }
 
 // Build returns the report of c.
@@ -102,6 +130,7 @@ func Build(c collection.Collection) Report {
 
 	g := graph.New(c)
 	r.ASREPRoastable = buildASREPRoastable(c, g)
+	r.Kerberoastable = buildKerberoastable(c, g)
 	r.Collection = col
 	r.Analysis.Scope = scope
 	r.Analysis.Warnings = warnings
@@ -227,6 +256,46 @@ func buildASREPRoastable(c collection.Collection, g *graph.Graph) []string {
 
 		result = append(result, g.Name(o.ObjectIdentifier))
 	}
+	return result
+}
+
+func buildKerberoastable(c collection.Collection, g *graph.Graph) []KerberoastableUser {
+	var result []KerberoastableUser
+	for _, o := range c.Objects {
+		if o.Type != "users" || g.Deleted(o.ObjectIdentifier) {
+			continue
+		}
+
+		var obj struct {
+			Properties struct {
+				HasSPN                bool     `json:"hasspn"`
+				SAMAccountName        string   `json:"samaccountname"`
+				ServicePrincipalNames []string `json:"serviceprincipalnames"`
+				AdminCount            bool     `json:"admincount"`
+				Enabled               *bool    `json:"enabled"`
+				PwdLastSet            *int64   `json:"pwdlastset"`
+			}
+		}
+
+		if err := json.Unmarshal(o.Raw, &obj); err != nil {
+			panic(fmt.Errorf("%s: %w", o.Path, err))
+		}
+
+		if !obj.Properties.HasSPN || strings.EqualFold(obj.Properties.SAMAccountName, "KRBTGT") {
+			continue
+		}
+
+		kb := KerberoastableUser{
+			Name:       g.Name(o.ObjectIdentifier),
+			SPNs:       obj.Properties.ServicePrincipalNames,
+			AdminCount: obj.Properties.AdminCount,
+			Enabled:    obj.Properties.Enabled,
+			PwdLastSet: obj.Properties.PwdLastSet,
+		}
+
+		result = append(result, kb)
+	}
+
 	return result
 }
 

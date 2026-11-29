@@ -17,6 +17,11 @@ type properties struct {
 	CertChain                    []jsontext.Value `json:"certchain"`
 	UnresolvedPublishedTemplates []jsontext.Value `json:"unresolvedpublishedtemplates"`
 	IssuancePolicies             []jsontext.Value `json:"issuancepolicies"`
+	HasSPN                       bool             `json:"hasspn"`
+	ServicePrincipalNames        []string         `json:"serviceprincipalnames"`
+	AdminCount                   bool             `json:"admincount"`
+	Enabled                      bool             `json:"enabled"`
+	PwdLastSet                   int64            `json:"pwdlastset"`
 }
 
 type session struct {

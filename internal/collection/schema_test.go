@@ -140,6 +140,19 @@ func schemaCases() []schemaCase {
 	accept(`"Properties": {"DontReqPreauth": 1}`)
 	reject("/Properties/dontreqpreauth", `"Properties": {"dontreqpreauth": 1}`)
 	reject("/Properties/dontreqpreauth", `"Properties": {"dontreqpreauth": "true"}`)
+	accept(`"Properties": {"hasspn": true, "serviceprincipalnames": ["MSSQLSvc/db.test.local:1433"], ` +
+		`"admincount": false, "enabled": true, "pwdlastset": 1700000000}`)
+	accept(`"Properties": {"hasspn": null, "serviceprincipalnames": null, "admincount": null, "enabled": null, "pwdlastset": null}`)
+	accept(`"Properties": {"serviceprincipalnames": [], "pwdlastset": -1}`)
+	accept(`"Properties": {"HasSPN": 1, "ServicePrincipalNames": "x", "AdminCount": 1, "Enabled": 1, "PwdLastSet": "x"}`)
+	for _, name := range []string{"hasspn", "admincount", "enabled"} {
+		reject("/Properties/"+name, fmt.Sprintf(`"Properties": {"%s": 1}`, name))
+		reject("/Properties/"+name, fmt.Sprintf(`"Properties": {"%s": "true"}`, name))
+	}
+	reject("/Properties/serviceprincipalnames", `"Properties": {"serviceprincipalnames": "MSSQLSvc/db"}`)
+	reject("/Properties/serviceprincipalnames/1", `"Properties": {"serviceprincipalnames": ["MSSQLSvc/db", 5]}`)
+	reject("/Properties/pwdlastset", `"Properties": {"pwdlastset": "1700000000"}`)
+	reject("/Properties/pwdlastset", `"Properties": {"pwdlastset": 1.5}`)
 
 	// The BloodHound 4 members for the local groups of a computer are not
 	// read, so any value is accepted.
