@@ -85,7 +85,8 @@ type Analysis struct {
 // user can get a service ticket for the SPN, which is encrypted with a key
 // from the password of the user, and try to crack the password offline.
 type KerberoastableUser struct {
-	// Name is the name that graph.Graph.Name gives.
+	// Name is the name that graph.Graph.QualifiedName gives, which includes
+	// the domain if the entry has the name property.
 	Name string `json:"name"`
 
 	// SPNs holds the Properties.serviceprincipalnames of the user.
@@ -112,8 +113,9 @@ type Report struct {
 	// whose dontreqpreauth property is true, in the order of
 	// collection.Collection.Objects. Such a user does not need Kerberos
 	// pre-authentication, so any user can get an AS-REP for it and try to
-	// crack its password offline. A name is the one that graph.Graph.Name
-	// gives.
+	// crack its password offline. A name is the one that
+	// graph.Graph.QualifiedName gives, which includes the domain if the entry
+	// has the name property.
 	ASREPRoastable []string `json:"asreproastable"`
 
 	// Kerberoastable holds the users that are not deleted and whose hasspn
@@ -254,7 +256,7 @@ func buildASREPRoastable(c collection.Collection, g *graph.Graph) []string {
 			continue
 		}
 
-		result = append(result, g.Name(o.ObjectIdentifier))
+		result = append(result, g.QualifiedName(o.ObjectIdentifier))
 	}
 	return result
 }
@@ -286,7 +288,7 @@ func buildKerberoastable(c collection.Collection, g *graph.Graph) []Kerberoastab
 		}
 
 		kb := KerberoastableUser{
-			Name:       g.Name(o.ObjectIdentifier),
+			Name:       g.QualifiedName(o.ObjectIdentifier),
 			SPNs:       obj.Properties.ServicePrincipalNames,
 			AdminCount: obj.Properties.AdminCount,
 			Enabled:    obj.Properties.Enabled,

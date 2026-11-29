@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/free8ear/houndbrief/internal/collection"
+	"github.com/free8ear/houndbrief/internal/graph"
 	"github.com/free8ear/houndbrief/internal/report"
 )
 
@@ -49,14 +50,16 @@ func TestBuildASREPRoastable(t *testing.T) {
 			user("1101", `"IsDeleted": true, "Properties": {"samaccountname": "bob", "dontreqpreauth": true}`),
 			user("1102", `"IsDeleted": false, "Properties": {"samaccountname": "amy", "dontreqpreauth": true}`),
 		}, `["amy"]`},
-		// The name is the one that the graph package gives: samaccountname,
-		// or else name, or else the ObjectIdentifier. An empty string counts
-		// as missing.
+		// The name is the one that includes the domain, so that two users
+		// with the same samaccountname in different domains have different
+		// names: the name property, or else samaccountname, or else the
+		// ObjectIdentifier. An empty string counts as missing.
 		{"name", []collection.Object{
-			user("1101", `"Properties": {"name": "FRANK@TEST.LOCAL", "dontreqpreauth": true}`),
-			user("1102", `"Properties": {"samaccountname": "", "name": "GINA@TEST.LOCAL", "dontreqpreauth": true}`),
+			user("1101", `"Properties": {"name": "FRANK@TEST.LOCAL", "samaccountname": "frank", "dontreqpreauth": true}`),
+			account("users", "S-1-5-21-2-2-2-1101", `"Properties": {"name": "FRANK@CHILD.TEST.LOCAL", "samaccountname": "frank", "dontreqpreauth": true}`),
+			user("1102", `"Properties": {"name": "", "samaccountname": "gina", "dontreqpreauth": true}`),
 			user("1103", `"Properties": {"dontreqpreauth": true}`),
-		}, `["FRANK@TEST.LOCAL", "GINA@TEST.LOCAL", "S-1-5-21-1-1-1-1103"]`},
+		}, `["FRANK@TEST.LOCAL", "FRANK@CHILD.TEST.LOCAL", "gina", "S-1-5-21-1-1-1-1103"]`},
 		// Only users count.
 		{"other types", []collection.Object{
 			account("computers", testDomain+"-1000", `"Properties": {"samaccountname": "WS01$", "dontreqpreauth": true}`),
@@ -74,12 +77,39 @@ func TestBuildASREPRoastable(t *testing.T) {
 	}
 }
 
+// bhqName returns the name that bhq writes for the user that houndbrief
+// names name in a report of c. houndbrief writes the name that includes the
+// domain, and bhq writes the samaccountname. The names of bhq cannot be
+// changed to the names of houndbrief instead: two users of a collection can
+// have the same samaccountname. bhqName stops the test if name is not a
+// string, or is not the name of exactly one user.
+func bhqName(t *testing.T, c collection.Collection, name any) string {
+	t.Helper()
+	g := graph.New(c)
+	var short []string
+	for _, o := range c.Objects {
+		if o.Type == "users" && g.QualifiedName(o.ObjectIdentifier) == name {
+			short = append(short, g.Name(o.ObjectIdentifier))
+		}
+	}
+	if len(short) != 1 {
+		t.Fatalf("%s is the name of %d users, want 1", format(name), len(short))
+	}
+	return short[0]
+}
+
 // TestBuildASREPRoastableMatchesOracle compares the asreproastable member of
-// each golden report.json with Build.
+// each golden report.json with Build, with the names that bhq writes.
 func TestBuildASREPRoastableMatchesOracle(t *testing.T) {
 	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
-		got := section(t, report.Build(c), "asreproastable")
-		for _, d := range diffJSON("asreproastable", got, want["asreproastable"]) {
+		got, ok := section(t, report.Build(c), "asreproastable").([]any)
+		if !ok {
+			t.Fatal("asreproastable is not an array")
+		}
+		for i, name := range got {
+			got[i] = bhqName(t, c, name)
+		}
+		for _, d := range diffJSON("asreproastable", any(got), want["asreproastable"]) {
 			t.Error(d)
 		}
 	})
@@ -130,13 +160,17 @@ func TestBuildKerberoastable(t *testing.T) {
 			user("1101", `"IsDeleted": true, "Properties": {"samaccountname": "svc_old", "hasspn": true}`),
 			user("1102", `"IsDeleted": false, "Properties": {"samaccountname": "svc_sql", "hasspn": true}`),
 		}, `[{"name": "svc_sql", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null}]`},
-		// The name is the one that the graph package gives.
+		// The name is the one that includes the domain, as in asreproastable.
 		{"name", []collection.Object{
-			user("1101", `"Properties": {"name": "SVC_SQL@TEST.LOCAL", "hasspn": true}`),
-			user("1102", `"Properties": {"hasspn": true}`),
+			user("1101", `"Properties": {"name": "SVC_SQL@TEST.LOCAL", "samaccountname": "svc_sql", "hasspn": true}`),
+			account("users", "S-1-5-21-2-2-2-1101", `"Properties": {"name": "SVC_SQL@CHILD.TEST.LOCAL", "samaccountname": "svc_sql", "hasspn": true}`),
+			user("1102", `"Properties": {"name": "", "samaccountname": "svc_web", "hasspn": true}`),
+			user("1103", `"Properties": {"hasspn": true}`),
 		}, `[
 			{"name": "SVC_SQL@TEST.LOCAL", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
-			{"name": "S-1-5-21-1-1-1-1102", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null}
+			{"name": "SVC_SQL@CHILD.TEST.LOCAL", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
+			{"name": "svc_web", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
+			{"name": "S-1-5-21-1-1-1-1103", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null}
 		]`},
 		// Only users count.
 		{"other types", []collection.Object{
@@ -155,11 +189,21 @@ func TestBuildKerberoastable(t *testing.T) {
 }
 
 // TestBuildKerberoastableMatchesOracle compares the kerberoastable member of
-// each golden report.json with Build.
+// each golden report.json with Build, with the names that bhq writes.
 func TestBuildKerberoastableMatchesOracle(t *testing.T) {
 	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
-		got := section(t, report.Build(c), "kerberoastable")
-		for _, d := range diffJSON("kerberoastable", got, want["kerberoastable"]) {
+		got, ok := section(t, report.Build(c), "kerberoastable").([]any)
+		if !ok {
+			t.Fatal("kerberoastable is not an array")
+		}
+		for i, row := range got {
+			row, ok := row.(map[string]any)
+			if !ok {
+				t.Fatalf("kerberoastable[%d] is not an object", i)
+			}
+			row["name"] = bhqName(t, c, row["name"])
+		}
+		for _, d := range diffJSON("kerberoastable", any(got), want["kerberoastable"]) {
 			t.Error(d)
 		}
 	})
