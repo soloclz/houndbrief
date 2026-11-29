@@ -154,6 +154,12 @@ func schemaCases() []schemaCase {
 	reject("/Properties/pwdlastset", `"Properties": {"pwdlastset": "1700000000"}`)
 	reject("/Properties/pwdlastset", `"Properties": {"pwdlastset": 1.5}`)
 
+	accept(`"Properties": {"useraccountcontrol": 4096}`)
+	accept(`"Properties": {"useraccountcontrol": null}`)
+	accept(`"Properties": {"UserAccountControl": "x"}`)
+	reject("/Properties/useraccountcontrol", `"Properties": {"useraccountcontrol": "4096"}`)
+	reject("/Properties/useraccountcontrol", `"Properties": {"useraccountcontrol": 4096.5}`)
+
 	// The BloodHound 4 members for the local groups of a computer are not
 	// read, so any value is accepted.
 	for _, name := range gpoChangeLists[:4] {

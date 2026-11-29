@@ -2,6 +2,7 @@ package report_test
 
 import (
 	"encoding/json/jsontext"
+	"slices"
 	"testing"
 
 	"github.com/free8ear/houndbrief/internal/collection"
@@ -156,6 +157,24 @@ func TestBuildKerberoastable(t *testing.T) {
 			account("users", "S-1-5-21-2-2-2-502", `"Properties": {"name": "KRBTGT@CHILD.TEST.LOCAL", "samaccountname": "KRBTGT", "hasspn": true}`),
 			user("1101", `"Properties": {"samaccountname": "svc_sql", "hasspn": true}`),
 		}, `[{"name": "svc_sql", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null}]`},
+		// AD sets the password of a managed service account, such as a gMSA,
+		// to a random value, so it is not a finding. Such an account has a
+		// samaccountname that ends with $ and the bit 0x1000
+		// (WORKSTATION_TRUST_ACCOUNT) in useraccountcontrol. An account
+		// with only one of the two is a finding.
+		{"managed service account", []collection.Object{
+			user("4101", `"Properties": {"samaccountname": "adfs_gmsa$", "hasspn": true, "useraccountcontrol": 4096}`),
+			user("4102", `"Properties": {"samaccountname": "sql_gmsa$", "hasspn": true, "useraccountcontrol": 69632}`),
+			user("1101", `"Properties": {"samaccountname": "svc$", "hasspn": true, "useraccountcontrol": 512}`),
+			user("1102", `"Properties": {"samaccountname": "old$", "hasspn": true}`),
+			user("1103", `"Properties": {"samaccountname": "svc_sql", "hasspn": true, "useraccountcontrol": 4096}`),
+			user("1104", `"Properties": {"samaccountname": "svc$web", "hasspn": true, "useraccountcontrol": 4096}`),
+		}, `[
+			{"name": "svc$", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
+			{"name": "old$", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
+			{"name": "svc_sql", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
+			{"name": "svc$web", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null}
+		]`},
 		{"deleted user", []collection.Object{
 			user("1101", `"IsDeleted": true, "Properties": {"samaccountname": "svc_old", "hasspn": true}`),
 			user("1102", `"IsDeleted": false, "Properties": {"samaccountname": "svc_sql", "hasspn": true}`),
@@ -189,9 +208,25 @@ func TestBuildKerberoastable(t *testing.T) {
 }
 
 // TestBuildKerberoastableMatchesOracle compares the kerberoastable member of
-// each golden report.json with Build, with the names that bhq writes.
+// each golden report.json with Build, with the names that bhq writes. bhq
+// lists the managed service account adfs_gmsa$ of two cases, and houndbrief
+// does not.
 func TestBuildKerberoastableMatchesOracle(t *testing.T) {
+	managed := 0
+	defer func() {
+		if managed != 2 {
+			t.Errorf("the golden reports list %d managed service accounts, want 2", managed)
+		}
+	}()
 	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
+		wantRows, _ := want["kerberoastable"].([]any)
+		wantRows = slices.DeleteFunc(wantRows, func(row any) bool {
+			if row, _ := row.(map[string]any); row["name"] != "adfs_gmsa$" {
+				return false
+			}
+			managed++
+			return true
+		})
 		got, ok := section(t, report.Build(c), "kerberoastable").([]any)
 		if !ok {
 			t.Fatal("kerberoastable is not an array")
@@ -203,7 +238,7 @@ func TestBuildKerberoastableMatchesOracle(t *testing.T) {
 			}
 			row["name"] = bhqName(t, c, row["name"])
 		}
-		for _, d := range diffJSON("kerberoastable", any(got), want["kerberoastable"]) {
+		for _, d := range diffJSON("kerberoastable", any(got), any(wantRows)) {
 			t.Error(d)
 		}
 	})

@@ -22,6 +22,7 @@ type properties struct {
 	AdminCount                   bool             `json:"admincount"`
 	Enabled                      bool             `json:"enabled"`
 	PwdLastSet                   int64            `json:"pwdlastset"`
+	UserAccountControl           uint32           `json:"useraccountcontrol"`
 }
 
 type session struct {

@@ -15,6 +15,8 @@ import (
 	"github.com/free8ear/houndbrief/internal/graph"
 )
 
+const workstationTrustAccount = 0x1000
+
 // Collection tells what files and objects a collection holds.
 type Collection struct {
 	// Users, Groups and Computers are the numbers of user, group and
@@ -120,8 +122,10 @@ type Report struct {
 
 	// Kerberoastable holds the users that are not deleted and whose hasspn
 	// property is true, in the order of collection.Collection.Objects. The
-	// krbtgt account is not in it, because AD sets its password to a random
-	// value.
+	// krbtgt account and the managed service accounts are not in it, because
+	// AD sets their passwords to random values. A managed service account,
+	// such as a gMSA, has a samaccountname that ends with $ and the bit
+	// 0x1000 (WORKSTATION_TRUST_ACCOUNT) in its useraccountcontrol property.
 	Kerberoastable []KerberoastableUser `json:"kerberoastable"`
 }
 
@@ -276,6 +280,7 @@ func buildKerberoastable(c collection.Collection, g *graph.Graph) []Kerberoastab
 				AdminCount            bool     `json:"admincount"`
 				Enabled               *bool    `json:"enabled"`
 				PwdLastSet            *int64   `json:"pwdlastset"`
+				UserAccountControl    uint32   `json:"useraccountcontrol"`
 			}
 		}
 
@@ -283,7 +288,9 @@ func buildKerberoastable(c collection.Collection, g *graph.Graph) []Kerberoastab
 			panic(fmt.Errorf("%s: %w", o.Path, err))
 		}
 
-		if !obj.Properties.HasSPN || strings.EqualFold(obj.Properties.SAMAccountName, "KRBTGT") {
+		isMSA := strings.HasSuffix(obj.Properties.SAMAccountName, "$") && (obj.Properties.UserAccountControl&workstationTrustAccount != 0)
+
+		if !obj.Properties.HasSPN || strings.EqualFold(obj.Properties.SAMAccountName, "KRBTGT") || isMSA {
 			continue
 		}
 
