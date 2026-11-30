@@ -161,3 +161,154 @@ func TestBuildUnconstrainedDelegationMatchesOracle(t *testing.T) {
 		t.Errorf("golden cases list %d names and %d domain controllers, want 7 and 2", listed, controllers)
 	}
 }
+
+func TestBuildConstrainedDelegation(t *testing.T) {
+	backend := computer("2002", `"Properties": {"name": "BACKEND.TEST.LOCAL", "samaccountname": "BACKEND$"}`)
+	tests := []struct {
+		name    string
+		objects []collection.Object
+		want    string
+	}{
+		{"no objects", nil, `[]`},
+		// An account is listed if it has an SPN in allowedtodelegate or a
+		// target in AllowedToDelegate. Users and computers are listed, in
+		// the order of Objects.
+		{"spns and targets", []collection.Object{
+			backend,
+			computer("2001", `"Properties": {"samaccountname": "FRONTEND$", "allowedtodelegate": ["HTTP/backend.test.local", "CIFS/backend.test.local"]}, `+
+				`"AllowedToDelegate": [{"ObjectIdentifier": "S-1-5-21-1-1-1-2002", "ObjectType": "Computer"}]`),
+			user("1101", `"Properties": {"samaccountname": "alice", "allowedtodelegate": ["HTTP/backend.test.local"]}`),
+			user("1102", `"Properties": {"samaccountname": "bob"}, "AllowedToDelegate": [{"ObjectIdentifier": "S-1-5-21-1-1-1-2002"}]`),
+		}, `[
+			{"name": "FRONTEND$", "spns": ["HTTP/backend.test.local", "CIFS/backend.test.local"], "targets": ["BACKEND.TEST.LOCAL"], "trustedtoauth": false},
+			{"name": "alice", "spns": ["HTTP/backend.test.local"], "targets": [], "trustedtoauth": false},
+			{"name": "bob", "spns": [], "targets": ["BACKEND.TEST.LOCAL"], "trustedtoauth": false}
+		]`},
+		{"not listed", []collection.Object{
+			user("1101", `"Properties": {"samaccountname": "a"}`),
+			user("1102", `"Properties": {"samaccountname": "b", "allowedtodelegate": []}, "AllowedToDelegate": []`),
+			user("1103", `"Properties": {"samaccountname": "c", "allowedtodelegate": null}, "AllowedToDelegate": null`),
+			user("1104", `"Properties": null`),
+			// A target with no ObjectIdentifier is not a target.
+			user("1105", `"Properties": {"samaccountname": "e"}, "AllowedToDelegate": [{"ObjectType": "Computer"}, {"ObjectIdentifier": null}, {"ObjectIdentifier": ""}]`),
+			// Member names are case-sensitive, so these are other members.
+			user("1106", `"Properties": {"samaccountname": "f", "AllowedToDelegate": ["HTTP/x"]}, "allowedtodelegate": [{"ObjectIdentifier": "S-1-5-21-1-1-1-2002"}]`),
+			// trustedtoauth does not list an account.
+			user("1107", `"Properties": {"samaccountname": "g", "trustedtoauth": true}`),
+			// Only users and computers are listed.
+			account("groups", testDomain+"-1601", `"Properties": {"samaccountname": "admins", "allowedtodelegate": ["HTTP/x"]}`),
+		}, `[]`},
+		{"deleted", []collection.Object{
+			user("1101", `"IsDeleted": true, "Properties": {"samaccountname": "alice", "allowedtodelegate": ["HTTP/x"]}`),
+			computer("2001", `"IsDeleted": true, "Properties": {"samaccountname": "FRONTEND$"}, "AllowedToDelegate": [{"ObjectIdentifier": "S-1-5-21-1-1-1-2002"}]`),
+			user("1102", `"IsDeleted": false, "Properties": {"samaccountname": "bob", "allowedtodelegate": ["HTTP/x"]}`),
+		}, `[{"name": "bob", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false}]`},
+		// A target is the name that graph.Graph.QualifiedName gives for its
+		// ObjectIdentifier. For a target that the collection does not have,
+		// that is the ObjectIdentifier: a collector that cannot find the
+		// host of an SPN writes the host name there. Targets keep the order
+		// of AllowedToDelegate. A target with no ObjectIdentifier is ignored.
+		{"targets", []collection.Object{
+			backend,
+			computer("2003", `"IsDeleted": true, "Properties": {"name": "OLD.TEST.LOCAL"}`),
+			user("1101", `"Properties": {"samaccountname": "alice"}, "AllowedToDelegate": [`+
+				`{"ObjectIdentifier": "OUTSIDE.OTHER.LOCAL", "ObjectType": "Computer"}, {"ObjectType": "Computer"}, `+
+				`{"ObjectIdentifier": "S-1-5-21-1-1-1-2002"}, {"ObjectIdentifier": "S-1-5-21-1-1-1-2003"}, {"ObjectIdentifier": "S-1-5-21-1-1-1-2002"}]`),
+		}, `[{"name": "alice", "spns": [], "trustedtoauth": false,
+			"targets": ["OUTSIDE.OTHER.LOCAL", "BACKEND.TEST.LOCAL", "OLD.TEST.LOCAL", "BACKEND.TEST.LOCAL"]}]`},
+		// trustedtoauth is true if the account can get a ticket in the name
+		// of a user that did not connect to it (protocol transition).
+		{"trustedtoauth", []collection.Object{
+			user("1101", `"Properties": {"samaccountname": "a", "allowedtodelegate": ["HTTP/x"], "trustedtoauth": true}`),
+			user("1102", `"Properties": {"samaccountname": "b", "allowedtodelegate": ["HTTP/x"], "trustedtoauth": false}`),
+			user("1103", `"Properties": {"samaccountname": "c", "allowedtodelegate": ["HTTP/x"], "trustedtoauth": null}`),
+			user("1104", `"Properties": {"samaccountname": "d", "allowedtodelegate": ["HTTP/x"]}`),
+		}, `[
+			{"name": "a", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": true},
+			{"name": "b", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false},
+			{"name": "c", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false},
+			{"name": "d", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false}
+		]`},
+		// The name is the one that includes the domain. A domain controller
+		// is listed.
+		{"name", []collection.Object{
+			user("1101", `"Properties": {"name": "ALICE@TEST.LOCAL", "samaccountname": "alice", "allowedtodelegate": ["HTTP/x"]}`),
+			computer("1001", `"PrimaryGroupSID": "S-1-5-21-1-1-1-516", "Properties": {"name": "DC01.TEST.LOCAL", "isdc": true, "allowedtodelegate": ["HTTP/x"]}`),
+			user("1102", `"Properties": {"allowedtodelegate": ["HTTP/x"]}`),
+		}, `[
+			{"name": "ALICE@TEST.LOCAL", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false},
+			{"name": "DC01.TEST.LOCAL", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false},
+			{"name": "S-1-5-21-1-1-1-1102", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false}
+		]`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := delegation(t, collection.Collection{Objects: tt.objects}, "constrained")
+			for _, d := range diffJSON("delegation.constrained", got, decode(t, tt.want)) {
+				t.Error(d)
+			}
+		})
+	}
+}
+
+// TestBuildConstrainedDelegationMatchesOracle compares the
+// delegation.constrained member of each golden report.json with Build, after
+// it changes the golden rows to the format of houndbrief:
+//   - The member to has the name spns.
+//   - A target is a name, and bhq writes {id, name, type, resolved}.
+//   - A row has the member trustedtoauth, which bhq does not write here. No
+//     golden row is of an account whose trustedtoauth is true.
+//
+// bhq writes the samaccountname and lists computers before users, so the
+// test changes the names of houndbrief and sorts the rows.
+func TestBuildConstrainedDelegationMatchesOracle(t *testing.T) {
+	rows := 0
+	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
+		g := graph.New(c)
+		got, ok := delegation(t, c, "constrained").([]any)
+		if !ok {
+			t.Fatal("delegation.constrained is not an array")
+		}
+		for i, row := range got {
+			row, ok := row.(map[string]any)
+			if !ok {
+				t.Fatalf("delegation.constrained[%d] is not a JSON object", i)
+			}
+			var short []string
+			for _, o := range c.Objects {
+				if (o.Type == "users" || o.Type == "computers") && g.QualifiedName(o.ObjectIdentifier) == row["name"] {
+					short = append(short, g.Name(o.ObjectIdentifier))
+				}
+			}
+			if len(short) != 1 {
+				t.Fatalf("%s is the name of %d users and computers, want 1", format(row["name"]), len(short))
+			}
+			row["name"] = short[0]
+		}
+
+		wantRows := []any{}
+		for _, row := range want["delegation"].(map[string]any)["constrained"].([]any) {
+			row := row.(map[string]any)
+			targets := []any{}
+			for _, target := range row["targets"].([]any) {
+				targets = append(targets, target.(map[string]any)["name"])
+			}
+			wantRows = append(wantRows, map[string]any{
+				"name": row["name"], "spns": row["to"], "targets": targets, "trustedtoauth": false,
+			})
+		}
+		rows += len(wantRows)
+
+		byName := func(a, b any) int {
+			return strings.Compare(a.(map[string]any)["name"].(string), b.(map[string]any)["name"].(string))
+		}
+		slices.SortFunc(got, byName)
+		slices.SortFunc(wantRows, byName)
+		for _, d := range diffJSON("delegation.constrained", any(got), any(wantRows)) {
+			t.Error(d)
+		}
+	})
+	if rows != 15 {
+		t.Errorf("golden reports have %d delegation.constrained rows, want 15", rows)
+	}
+}

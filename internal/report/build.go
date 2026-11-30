@@ -124,10 +124,7 @@ type clueProperties struct {
 	SFUPassword     string `json:"sfupassword,omitzero"`
 
 	// PasswordNotReqd is true if the account can have an empty password.
-	// TrustedToAuth is true if the account can get a service ticket to
-	// itself in the name of any user (protocol transition).
 	PasswordNotReqd bool `json:"passwordnotreqd,omitzero"`
-	TrustedToAuth   bool `json:"trustedtoauth,omitzero"`
 
 	// Enabled is Properties.enabled, or nil if the entry does not have the
 	// member or has null. It is not a clue: an object with no other
@@ -151,6 +148,27 @@ type PropertyClue struct {
 	clueProperties
 }
 
+// A ConstrainedDelegation is the constrained delegation of one user or
+// computer: the account can get access to some services in the name of any
+// user.
+type ConstrainedDelegation struct {
+	// Name is the name that graph.Graph.QualifiedName gives.
+	Name string `json:"name"`
+
+	// SPNs holds the services, from Properties.allowedtodelegate.
+	SPNs []string `json:"spns"`
+
+	// Targets holds the names of the hosts of the services, from the
+	// AllowedToDelegate member of the entry. A collector that cannot find
+	// a host in AD writes the host name of the SPN, and the name here is
+	// that host name.
+	Targets []string `json:"targets"`
+
+	// TrustedToAuth is true if the account can get a ticket in the name
+	// of a user that did not connect to it (protocol transition).
+	TrustedToAuth bool `json:"trustedtoauth"`
+}
+
 // A Delegation holds the delegation settings of the accounts of a
 // collection.
 type Delegation struct {
@@ -161,6 +179,10 @@ type Delegation struct {
 	// It is a computer whose isdc property is true, or whose primary group
 	// has the RID 516 (Domain Controllers).
 	Unconstrained []string `json:"unconstrained"`
+
+	// Constrained holds the users and computers that have an SPN or a
+	// target for constrained delegation. Deleted objects are not included.
+	Constrained []ConstrainedDelegation `json:"constrained"`
 }
 
 // A Report is the report of a collection.
@@ -422,13 +444,37 @@ func buildDelegation(c collection.Collection, g *graph.Graph) Delegation {
 		var obj struct {
 			PrimaryGroupSID string
 			Properties      struct {
-				IsDC                    bool `json:"isdc"`
-				UnconstrainedDelegation bool `json:"unconstraineddelegation"`
+				IsDC                    bool     `json:"isdc"`
+				UnconstrainedDelegation bool     `json:"unconstraineddelegation"`
+				AllowedToDelegate       []string `json:"allowedtodelegate"`
+				TrustedToAuth           bool     `json:"trustedtoauth"`
+			}
+			AllowedToDelegate []struct {
+				ObjectIdentifier string
 			}
 		}
 
 		if err := json.Unmarshal(o.Raw, &obj); err != nil {
 			panic(fmt.Errorf("%s: %w", o.Path, err))
+		}
+
+		spns := obj.Properties.AllowedToDelegate
+
+		var targets []string
+		for _, atd := range obj.AllowedToDelegate {
+			if atd.ObjectIdentifier == "" {
+				continue
+			}
+			targets = append(targets, g.QualifiedName(atd.ObjectIdentifier))
+		}
+
+		if len(spns) > 0 || len(targets) > 0 {
+			delegate.Constrained = append(delegate.Constrained, ConstrainedDelegation{
+				Name:          g.QualifiedName(o.ObjectIdentifier),
+				SPNs:          spns,
+				Targets:       targets,
+				TrustedToAuth: obj.Properties.TrustedToAuth,
+			})
 		}
 
 		isDC := o.Type == "computers" && (obj.Properties.IsDC || strings.HasSuffix(obj.PrimaryGroupSID, "-516"))

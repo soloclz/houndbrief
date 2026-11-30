@@ -151,6 +151,12 @@ func schemaCases() []schemaCase {
 	}
 	reject("/Properties/serviceprincipalnames", `"Properties": {"serviceprincipalnames": "MSSQLSvc/db"}`)
 	reject("/Properties/serviceprincipalnames/1", `"Properties": {"serviceprincipalnames": ["MSSQLSvc/db", 5]}`)
+
+	accept(`"Properties": {"allowedtodelegate": ["HTTP/backend.test.local"]}`)
+	accept(`"Properties": {"allowedtodelegate": []}`)
+	accept(`"Properties": {"allowedtodelegate": null}`)
+	reject("/Properties/allowedtodelegate", `"Properties": {"allowedtodelegate": "HTTP/backend.test.local"}`)
+	reject("/Properties/allowedtodelegate/1", `"Properties": {"allowedtodelegate": ["HTTP/backend.test.local", 5]}`)
 	reject("/Properties/pwdlastset", `"Properties": {"pwdlastset": "1700000000"}`)
 	reject("/Properties/pwdlastset", `"Properties": {"pwdlastset": 1.5}`)
 

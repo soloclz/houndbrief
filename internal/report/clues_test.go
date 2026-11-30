@@ -22,11 +22,11 @@ func TestBuildPropertyClues(t *testing.T) {
 			user("1101", `"Properties": {"name": "ALICE@TEST.LOCAL", "samaccountname": "alice", `+
 				`"description": "temp pw Summer2026!", "info": "ask helpdesk", "homedirectory": "\\\\fs01\\home\\alice", `+
 				`"logonscript": "login.bat", "profilepath": "\\\\fs01\\profiles\\alice", "userpassword": "a", `+
-				`"unixpassword": "b", "unicodepassword": "c", "sfupassword": "d", "passwordnotreqd": true, "trustedtoauth": true}`),
+				`"unixpassword": "b", "unicodepassword": "c", "sfupassword": "d", "passwordnotreqd": true}`),
 		}, `[{"id": "S-1-5-21-1-1-1-1101", "name": "ALICE@TEST.LOCAL", "type": "users", 
 			"description": "temp pw Summer2026!", "info": "ask helpdesk", "homedirectory": "\\\\fs01\\home\\alice",
 			"logonscript": "login.bat", "profilepath": "\\\\fs01\\profiles\\alice", "userpassword": "a",
-			"unixpassword": "b", "unicodepassword": "c", "sfupassword": "d", "passwordnotreqd": true, "trustedtoauth": true}]`},
+			"unixpassword": "b", "unicodepassword": "c", "sfupassword": "d", "passwordnotreqd": true}]`},
 		// An object with no clue is not listed.
 		{"no clue", []collection.Object{
 			user("1101", `"Properties": {"samaccountname": "alice"}`),
@@ -35,13 +35,14 @@ func TestBuildPropertyClues(t *testing.T) {
 			user("1104", `"Properties": null`),
 			// Member names are case-sensitive, so these are other members.
 			user("1105", `"Properties": {"samaccountname": "dave", "Description": "x", "PasswordNotReqd": true}`),
-			// These properties are not clues.
-			user("1106", `"Properties": {"samaccountname": "erin", "admincount": true, "haslaps": true, "displayname": "Erin"}`),
+			// These properties are not clues. trustedtoauth is a member of
+			// the rows of delegation.constrained.
+			user("1106", `"Properties": {"samaccountname": "erin", "admincount": true, "haslaps": true, "displayname": "Erin", "trustedtoauth": true}`),
 		}, `[]`},
 		// A listed object has only its clues, with its id, name and type.
 		{"only clues", []collection.Object{
 			user("1101", `"Properties": {"samaccountname": "alice", "description": "x", "info": "", "passwordnotreqd": false, `+
-				`"admincount": true, "haslaps": true}`),
+				`"admincount": true, "haslaps": true, "trustedtoauth": true}`),
 		}, `[{"id": "S-1-5-21-1-1-1-1101", "name": "alice", "type": "users", "description": "x"}]`},
 		// A listed object also has the enabled property that its entry has, because the clues of an account that is not
 		// enabled are worth less. enabled is not a clue: it does not list an
@@ -107,7 +108,7 @@ var clueTypes = map[string]string{
 //     no source_file.
 //   - The clues are members of the row, and bhq writes them in the member
 //     properties.
-//   - admincount and haslaps are not clues.
+//   - admincount, haslaps and trustedtoauth are not clues.
 //   - enabled is not a clue. A row has the value that the entry has, and
 //     bhq writes it only when it is false.
 func TestBuildPropertyCluesMatchesOracle(t *testing.T) {
@@ -125,6 +126,7 @@ func TestBuildPropertyCluesMatchesOracle(t *testing.T) {
 			}
 			delete(properties, "admincount")
 			delete(properties, "haslaps")
+			delete(properties, "trustedtoauth")
 			delete(properties, "enabled")
 			if len(properties) == 0 {
 				continue

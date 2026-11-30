@@ -36,6 +36,7 @@ type properties struct {
 	TrustedToAuth                bool             `json:"trustedtoauth"`
 	IsDC                         bool             `json:"isdc"`
 	UnconstrainedDelegation      bool             `json:"unconstraineddelegation"`
+	AllowedToDelegate            []string         `json:"allowedtodelegate"`
 }
 
 type session struct {
