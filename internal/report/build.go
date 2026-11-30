@@ -4,6 +4,7 @@
 package report
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -106,6 +107,50 @@ type KerberoastableUser struct {
 	PwdLastSet *int64 `json:"pwdlastset"`
 }
 
+// clueProperties holds the members of the Properties of an entry that
+// property_clues reads. The same type decodes an entry and gives the members
+// of the JSON form of a PropertyClue.
+type clueProperties struct {
+	// The text properties are clues if they are not empty. The passwords
+	// are attributes that some software fills with a readable password.
+	Description     string `json:"description,omitzero"`
+	Info            string `json:"info,omitzero"`
+	HomeDirectory   string `json:"homedirectory,omitzero"`
+	LogonScript     string `json:"logonscript,omitzero"`
+	ProfilePath     string `json:"profilepath,omitzero"`
+	UserPassword    string `json:"userpassword,omitzero"`
+	UnixPassword    string `json:"unixpassword,omitzero"`
+	UnicodePassword string `json:"unicodepassword,omitzero"`
+	SFUPassword     string `json:"sfupassword,omitzero"`
+
+	// PasswordNotReqd is true if the account can have an empty password.
+	// TrustedToAuth is true if the account can get a service ticket to
+	// itself in the name of any user (protocol transition).
+	PasswordNotReqd bool `json:"passwordnotreqd,omitzero"`
+	TrustedToAuth   bool `json:"trustedtoauth,omitzero"`
+
+	// Enabled is Properties.enabled, or nil if the entry does not have the
+	// member or has null. It is not a clue: an object with no other
+	// property here is not listed.
+	Enabled *bool `json:"enabled,omitzero"`
+}
+
+// A PropertyClue holds the clues in the properties of one object: text that
+// an administrator wrote, such as a password in a description, and settings
+// that make the account weak. A property that is not a clue of the object is
+// the zero value, and is not in the JSON form.
+type PropertyClue struct {
+	// ID is the ObjectIdentifier of the object, Name is the name that
+	// graph.Graph.QualifiedName gives, and Type is its object type.
+	ID   string          `json:"id"`
+	Name string          `json:"name"`
+	Type collection.Type `json:"type"`
+
+	// The clues, and Properties.enabled, are members of the same JSON
+	// object as ID.
+	clueProperties
+}
+
 // A Report is the report of a collection.
 type Report struct {
 	Collection Collection `json:"collection"`
@@ -127,6 +172,11 @@ type Report struct {
 	// such as a gMSA, has a samaccountname that ends with $ and the bit
 	// 0x1000 (WORKSTATION_TRUST_ACCOUNT) in its useraccountcontrol property.
 	Kerberoastable []KerberoastableUser `json:"kerberoastable"`
+
+	// PropertyClues holds the objects, of each type, that have a clue in
+	// their properties. Deleted objects are included. The order is by
+	// type, then by name, then by id.
+	PropertyClues []PropertyClue `json:"property_clues"`
 }
 
 // Build returns the report of c.
@@ -137,6 +187,7 @@ func Build(c collection.Collection) Report {
 	g := graph.New(c)
 	r.ASREPRoastable = buildASREPRoastable(c, g)
 	r.Kerberoastable = buildKerberoastable(c, g)
+	r.PropertyClues = buildPropertyClues(c, g)
 	r.Collection = col
 	r.Analysis.Scope = scope
 	r.Analysis.Warnings = warnings
@@ -305,6 +356,43 @@ func buildKerberoastable(c collection.Collection, g *graph.Graph) []Kerberoastab
 		result = append(result, kb)
 	}
 
+	return result
+}
+
+func buildPropertyClues(c collection.Collection, g *graph.Graph) []PropertyClue {
+	var result []PropertyClue
+	for _, o := range c.Objects {
+		var obj struct {
+			Properties clueProperties
+		}
+
+		if err := json.Unmarshal(o.Raw, &obj); err != nil {
+			panic(fmt.Errorf("%s: %w", o.Path, err))
+		}
+
+		enabled := obj.Properties.Enabled
+		obj.Properties.Enabled = nil
+
+		if obj.Properties == (clueProperties{}) {
+			continue
+		}
+
+		obj.Properties.Enabled = enabled
+		result = append(result, PropertyClue{
+			ID:             o.ObjectIdentifier,
+			Type:           o.Type,
+			Name:           g.QualifiedName(o.ObjectIdentifier),
+			clueProperties: obj.Properties,
+		})
+	}
+
+	slices.SortFunc(result, func(a, b PropertyClue) int {
+		return cmp.Or(
+			cmp.Compare(a.Type, b.Type),
+			cmp.Compare(a.Name, b.Name),
+			cmp.Compare(a.ID, b.ID),
+		)
+	})
 	return result
 }
 

@@ -160,6 +160,22 @@ func schemaCases() []schemaCase {
 	reject("/Properties/useraccountcontrol", `"Properties": {"useraccountcontrol": "4096"}`)
 	reject("/Properties/useraccountcontrol", `"Properties": {"useraccountcontrol": 4096.5}`)
 
+	for _, name := range []string{
+		"description", "info", "homedirectory", "logonscript", "profilepath",
+		"userpassword", "unixpassword", "unicodepassword", "sfupassword",
+	} {
+		accept(fmt.Sprintf(`"Properties": {"%s": "x"}`, name))
+		accept(fmt.Sprintf(`"Properties": {"%s": null}`, name))
+		reject("/Properties/"+name, fmt.Sprintf(`"Properties": {"%s": 5}`, name))
+		reject("/Properties/"+name, fmt.Sprintf(`"Properties": {"%s": ["x"]}`, name))
+	}
+	for _, name := range []string{"passwordnotreqd", "trustedtoauth"} {
+		accept(fmt.Sprintf(`"Properties": {"%s": true}`, name))
+		accept(fmt.Sprintf(`"Properties": {"%s": null}`, name))
+		reject("/Properties/"+name, fmt.Sprintf(`"Properties": {"%s": 1}`, name))
+		reject("/Properties/"+name, fmt.Sprintf(`"Properties": {"%s": "true"}`, name))
+	}
+
 	// The BloodHound 4 members for the local groups of a computer are not
 	// read, so any value is accepted.
 	for _, name := range gpoChangeLists[:4] {

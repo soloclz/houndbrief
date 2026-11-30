@@ -23,6 +23,17 @@ type properties struct {
 	Enabled                      bool             `json:"enabled"`
 	PwdLastSet                   int64            `json:"pwdlastset"`
 	UserAccountControl           uint32           `json:"useraccountcontrol"`
+	Description                  string           `json:"description"`
+	Info                         string           `json:"info"`
+	HomeDirectory                string           `json:"homedirectory"`
+	LogonScript                  string           `json:"logonscript"`
+	ProfilePath                  string           `json:"profilepath"`
+	UserPassword                 string           `json:"userpassword"`
+	UnixPassword                 string           `json:"unixpassword"`
+	UnicodePassword              string           `json:"unicodepassword"`
+	SFUPassword                  string           `json:"sfupassword"`
+	PasswordNotReqd              bool             `json:"passwordnotreqd"`
+	TrustedToAuth                bool             `json:"trustedtoauth"`
 }
 
 type session struct {
