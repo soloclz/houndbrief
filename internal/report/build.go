@@ -151,6 +151,18 @@ type PropertyClue struct {
 	clueProperties
 }
 
+// A Delegation holds the delegation settings of the accounts of a
+// collection.
+type Delegation struct {
+	// Unconstrained holds the names of the users and computers that have
+	// unconstrained delegation: an account that gets the TGT of each user
+	// that connects to it. Deleted objects and domain controllers are not
+	// included. A domain controller always has unconstrained delegation.
+	// It is a computer whose isdc property is true, or whose primary group
+	// has the RID 516 (Domain Controllers).
+	Unconstrained []string `json:"unconstrained"`
+}
+
 // A Report is the report of a collection.
 type Report struct {
 	Collection Collection `json:"collection"`
@@ -177,6 +189,9 @@ type Report struct {
 	// their properties. Deleted objects are included. The order is by
 	// type, then by name, then by id.
 	PropertyClues []PropertyClue `json:"property_clues"`
+
+	// Delegation holds the delegation settings that an attacker can use.
+	Delegation Delegation `json:"delegation"`
 }
 
 // Build returns the report of c.
@@ -188,6 +203,7 @@ func Build(c collection.Collection) Report {
 	r.ASREPRoastable = buildASREPRoastable(c, g)
 	r.Kerberoastable = buildKerberoastable(c, g)
 	r.PropertyClues = buildPropertyClues(c, g)
+	r.Delegation = buildDelegation(c, g)
 	r.Collection = col
 	r.Analysis.Scope = scope
 	r.Analysis.Warnings = warnings
@@ -394,6 +410,37 @@ func buildPropertyClues(c collection.Collection, g *graph.Graph) []PropertyClue 
 		)
 	})
 	return result
+}
+
+func buildDelegation(c collection.Collection, g *graph.Graph) Delegation {
+	var delegate Delegation
+	for _, o := range c.Objects {
+		if (o.Type != "users" && o.Type != "computers") || g.Deleted(o.ObjectIdentifier) {
+			continue
+		}
+
+		var obj struct {
+			PrimaryGroupSID string
+			Properties      struct {
+				IsDC                    bool `json:"isdc"`
+				UnconstrainedDelegation bool `json:"unconstraineddelegation"`
+			}
+		}
+
+		if err := json.Unmarshal(o.Raw, &obj); err != nil {
+			panic(fmt.Errorf("%s: %w", o.Path, err))
+		}
+
+		isDC := o.Type == "computers" && (obj.Properties.IsDC || strings.HasSuffix(obj.PrimaryGroupSID, "-516"))
+
+		if !obj.Properties.UnconstrainedDelegation || isDC {
+			continue
+		}
+
+		delegate.Unconstrained = append(delegate.Unconstrained, g.QualifiedName(o.ObjectIdentifier))
+	}
+
+	return delegate
 }
 
 func mapFunc[T any, U any](slice []T, fn func(T) U) []U {

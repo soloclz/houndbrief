@@ -34,6 +34,8 @@ type properties struct {
 	SFUPassword                  string           `json:"sfupassword"`
 	PasswordNotReqd              bool             `json:"passwordnotreqd"`
 	TrustedToAuth                bool             `json:"trustedtoauth"`
+	IsDC                         bool             `json:"isdc"`
+	UnconstrainedDelegation      bool             `json:"unconstraineddelegation"`
 }
 
 type session struct {

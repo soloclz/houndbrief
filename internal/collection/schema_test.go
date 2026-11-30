@@ -169,7 +169,7 @@ func schemaCases() []schemaCase {
 		reject("/Properties/"+name, fmt.Sprintf(`"Properties": {"%s": 5}`, name))
 		reject("/Properties/"+name, fmt.Sprintf(`"Properties": {"%s": ["x"]}`, name))
 	}
-	for _, name := range []string{"passwordnotreqd", "trustedtoauth"} {
+	for _, name := range []string{"passwordnotreqd", "trustedtoauth", "isdc", "unconstraineddelegation"} {
 		accept(fmt.Sprintf(`"Properties": {"%s": true}`, name))
 		accept(fmt.Sprintf(`"Properties": {"%s": null}`, name))
 		reject("/Properties/"+name, fmt.Sprintf(`"Properties": {"%s": 1}`, name))
