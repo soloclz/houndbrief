@@ -169,6 +169,19 @@ type ConstrainedDelegation struct {
 	TrustedToAuth bool `json:"trustedtoauth"`
 }
 
+// An RBCD is the resource-based constrained delegation of one computer: the
+// accounts that can get access to the computer in the name of any user.
+type RBCD struct {
+	// Target is the name that graph.Graph.QualifiedName gives for the
+	// computer.
+	Target string `json:"target"`
+
+	// Principals holds the names of the accounts, from the AllowedToAct
+	// member of the entry. The name of an account that the collection
+	// does not have is its SID.
+	Principals []string `json:"principals"`
+}
+
 // A Delegation holds the delegation settings of the accounts of a
 // collection.
 type Delegation struct {
@@ -183,6 +196,10 @@ type Delegation struct {
 	// Constrained holds the users and computers that have an SPN or a
 	// target for constrained delegation. Deleted objects are not included.
 	Constrained []ConstrainedDelegation `json:"constrained"`
+
+	// RBCD holds the computers that have a principal for resource-based
+	// constrained delegation. Deleted computers are not included.
+	RBCD []RBCD `json:"rbcd"`
 }
 
 // A Report is the report of a collection.
@@ -452,6 +469,9 @@ func buildDelegation(c collection.Collection, g *graph.Graph) Delegation {
 			AllowedToDelegate []struct {
 				ObjectIdentifier string
 			}
+			AllowedToAct []struct {
+				ObjectIdentifier string
+			}
 		}
 
 		if err := json.Unmarshal(o.Raw, &obj); err != nil {
@@ -475,6 +495,23 @@ func buildDelegation(c collection.Collection, g *graph.Graph) Delegation {
 				Targets:       targets,
 				TrustedToAuth: obj.Properties.TrustedToAuth,
 			})
+		}
+
+		if o.Type == "computers" {
+			var principals []string
+			for _, ata := range obj.AllowedToAct {
+				if ata.ObjectIdentifier == "" {
+					continue
+				}
+				principals = append(principals, g.QualifiedName(ata.ObjectIdentifier))
+			}
+
+			if len(principals) > 0 {
+				delegate.RBCD = append(delegate.RBCD, RBCD{
+					Target:     g.QualifiedName(o.ObjectIdentifier),
+					Principals: principals,
+				})
+			}
 		}
 
 		isDC := o.Type == "computers" && (obj.Properties.IsDC || strings.HasSuffix(obj.PrimaryGroupSID, "-516"))

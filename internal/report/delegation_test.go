@@ -312,3 +312,97 @@ func TestBuildConstrainedDelegationMatchesOracle(t *testing.T) {
 		t.Errorf("golden reports have %d delegation.constrained rows, want 15", rows)
 	}
 }
+
+func TestBuildRBCD(t *testing.T) {
+	dave := user("1004", `"Properties": {"name": "DAVE@TEST.LOCAL", "samaccountname": "dave"}`)
+	tests := []struct {
+		name    string
+		objects []collection.Object
+		want    string
+	}{
+		{"no objects", nil, `[]`},
+		// A computer is listed if AllowedToAct has a principal, in the order
+		// of Objects.
+		{"principals", []collection.Object{
+			dave,
+			computer("2002", `"Properties": {"name": "WS02.TEST.LOCAL"}, "AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004", "ObjectType": "User"}]`),
+			computer("2001", `"Properties": {"name": "WS01.TEST.LOCAL"}, "AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
+		}, `[
+			{"target": "WS02.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"]},
+			{"target": "WS01.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"]}
+		]`},
+		{"not listed", []collection.Object{
+			dave,
+			computer("2001", `"Properties": {"name": "WS01.TEST.LOCAL"}`),
+			computer("2002", `"Properties": {"name": "WS02.TEST.LOCAL"}, "AllowedToAct": []`),
+			computer("2003", `"Properties": {"name": "WS03.TEST.LOCAL"}, "AllowedToAct": null`),
+			// A principal with no ObjectIdentifier is not a principal.
+			computer("2004", `"Properties": {"name": "WS04.TEST.LOCAL"}, "AllowedToAct": [{"ObjectType": "User"}, {"ObjectIdentifier": null}, {"ObjectIdentifier": ""}]`),
+			// Member names are case-sensitive, so this is another member.
+			computer("2005", `"Properties": {"name": "WS05.TEST.LOCAL"}, "allowedtoact": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
+			// Only computers are listed.
+			user("1101", `"Properties": {"samaccountname": "alice"}, "AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
+			account("groups", testDomain+"-1601", `"Properties": {"samaccountname": "admins"}, "AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
+		}, `[]`},
+		{"deleted computer", []collection.Object{
+			dave,
+			computer("2001", `"IsDeleted": true, "Properties": {"name": "WS01.TEST.LOCAL"}, "AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
+			computer("2002", `"IsDeleted": false, "Properties": {"name": "WS02.TEST.LOCAL"}, "AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
+		}, `[{"target": "WS02.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"]}]`},
+		// A principal is the name that graph.Graph.QualifiedName gives for
+		// its ObjectIdentifier. For a principal that the collection does not
+		// have, that is the ObjectIdentifier. Principals keep the order of
+		// AllowedToAct. A principal with no ObjectIdentifier is ignored, and
+		// a deleted principal is listed.
+		{"names", []collection.Object{
+			dave,
+			user("1005", `"IsDeleted": true, "Properties": {"name": "OLD@TEST.LOCAL"}`),
+			computer("2001", `"Properties": {"samaccountname": "WS01$"}, "AllowedToAct": [`+
+				`{"ObjectIdentifier": "S-1-5-21-99-99-99-1001", "ObjectType": "Computer"}, {"ObjectType": "User"}, `+
+				`{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}, {"ObjectIdentifier": "S-1-5-21-1-1-1-1005"}, {"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
+			computer("2002", `"AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
+			// A domain controller is listed.
+			computer("1001", `"PrimaryGroupSID": "S-1-5-21-1-1-1-516", "Properties": {"name": "DC01.TEST.LOCAL", "isdc": true}, `+
+				`"AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
+		}, `[
+			{"target": "WS01$", "principals": ["S-1-5-21-99-99-99-1001", "DAVE@TEST.LOCAL", "OLD@TEST.LOCAL", "DAVE@TEST.LOCAL"]},
+			{"target": "S-1-5-21-1-1-1-2002", "principals": ["DAVE@TEST.LOCAL"]},
+			{"target": "DC01.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"]}
+		]`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := delegation(t, collection.Collection{Objects: tt.objects}, "rbcd")
+			for _, d := range diffJSON("delegation.rbcd", got, decode(t, tt.want)) {
+				t.Error(d)
+			}
+		})
+	}
+}
+
+// TestBuildRBCDMatchesOracle compares the delegation.rbcd member of each
+// golden report.json with Build, after it changes the golden rows to the
+// format of houndbrief: a row has no target_id and no source_file, and a
+// principal is a name, where bhq writes {id, name, type, resolved}.
+func TestBuildRBCDMatchesOracle(t *testing.T) {
+	rows := 0
+	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
+		wantRows := []any{}
+		for _, row := range want["delegation"].(map[string]any)["rbcd"].([]any) {
+			row := row.(map[string]any)
+			principals := []any{}
+			for _, principal := range row["principals"].([]any) {
+				principals = append(principals, principal.(map[string]any)["name"])
+			}
+			wantRows = append(wantRows, map[string]any{"target": row["target"], "principals": principals})
+		}
+		rows += len(wantRows)
+		got := delegation(t, c, "rbcd")
+		for _, d := range diffJSON("delegation.rbcd", got, any(wantRows)) {
+			t.Error(d)
+		}
+	})
+	if rows != 4 {
+		t.Errorf("golden reports have %d delegation.rbcd rows, want 4", rows)
+	}
+}
