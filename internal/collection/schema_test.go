@@ -12,7 +12,7 @@ import (
 // element must be an object, and its members recordKeys must be strings.
 var recordLists = []string{
 	"Aces", "Members", "LocalGroups", "UserRights", "Links", "ChildObjects",
-	"AllowedToAct", "AllowedToDelegate", "EnabledCertTemplates", "HttpEnrollmentEndpoints", "Trusts",
+	"AllowedToAct", "AllowedToDelegate", "EnabledCertTemplates", "HttpEnrollmentEndpoints",
 }
 
 var recordKeys = []string{"ObjectIdentifier", "GUID", "PrincipalSID", "RightName", "Privilege"}
@@ -151,6 +151,32 @@ func schemaCases() []schemaCase {
 	}
 	reject("/Properties/serviceprincipalnames", `"Properties": {"serviceprincipalnames": "MSSQLSvc/db"}`)
 	reject("/Properties/serviceprincipalnames/1", `"Properties": {"serviceprincipalnames": ["MSSQLSvc/db", 5]}`)
+
+	// Trusts holds an array of objects. RustHound-CE writes four strings
+	// and two bools that houndbrief reads.
+	accept(`"Trusts": null`)
+	accept(`"Trusts": []`)
+	accept(`"Trusts": [{"TargetDomainSid": "S-1-5-21-2-2-2", "TargetDomainName": "OTHER.LOCAL", "TrustDirection": "Inbound", ` +
+		`"TrustType": "Forest", "IsTransitive": true, "SidFilteringEnabled": false, "TrustAttributes": 8}]`)
+	accept(`"Trusts": [{}]`)
+	// TrustAttributes is not read, so any value is accepted.
+	accept(`"Trusts": [{"TrustAttributes": "x", "Other": [1]}]`)
+	reject("/Trusts", `"Trusts": "x"`)
+	reject("/Trusts", `"Trusts": {}`)
+	reject("/Trusts/0", `"Trusts": ["x"]`)
+	reject("/Trusts/1", `"Trusts": [{}, 5]`)
+	for _, name := range []string{"TargetDomainSid", "TargetDomainName", "TrustDirection", "TrustType"} {
+		accept(fmt.Sprintf(`"Trusts": [{"%s": null}]`, name))
+		// Member names are case-sensitive, so this is another member.
+		accept(fmt.Sprintf(`"Trusts": [{"%s": 5}]`, strings.ToLower(name)))
+		reject("/Trusts/0/"+name, fmt.Sprintf(`"Trusts": [{"%s": 5}]`, name))
+		reject("/Trusts/1/"+name, fmt.Sprintf(`"Trusts": [{}, {"%s": ["x"]}]`, name))
+	}
+	for _, name := range []string{"IsTransitive", "SidFilteringEnabled"} {
+		accept(fmt.Sprintf(`"Trusts": [{"%s": null}]`, name))
+		reject("/Trusts/0/"+name, fmt.Sprintf(`"Trusts": [{"%s": 1}]`, name))
+		reject("/Trusts/0/"+name, fmt.Sprintf(`"Trusts": [{"%s": "true"}]`, name))
+	}
 
 	accept(`"Properties": {"allowedtodelegate": ["HTTP/backend.test.local"]}`)
 	accept(`"Properties": {"allowedtodelegate": []}`)

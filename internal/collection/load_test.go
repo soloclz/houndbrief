@@ -166,6 +166,15 @@ var oracleNormalized = regexp.MustCompile(`^RustHound builtin placeholders norma
 // houndbrief does not support those versions and keeps the placeholders.
 const legacyNormalizedCases = 28
 
+// typeRefusedReports are the golden report.json cases that Load rejects for a
+// member of the wrong JSON type, which bhq does not check. Each maps to the
+// path of the file and the JSON pointer of the member.
+var typeRefusedReports = map[string]struct{ path, pointer string }{
+	// The second trust has "TrustDirection": 99. RustHound-CE writes a
+	// string.
+	"trust_summary_preserves_source_direction_false_unknown_and_flags": {"t_domains.json", "/Trusts/1/TrustDirection"},
+}
+
 // An oracleReport holds the parts of a golden report.json that Load
 // determines.
 type oracleReport struct {
@@ -229,6 +238,14 @@ func TestLoadMatchesOracle(t *testing.T) {
 			wantDropped, wantIDs := report.dropped()
 
 			got, err := Load(os.DirFS(filepath.Join(caseDir, "input")))
+			if refusal, ok := typeRefusedReports[filepath.Base(caseDir)]; ok {
+				var semantic *json.SemanticError
+				if !errors.As(err, &semantic) || !strings.HasPrefix(err.Error(), refusal.path+": ") ||
+					string(semantic.JSONPointer) != refusal.pointer {
+					t.Fatalf("Load error = %v, want a *json.SemanticError for %s in %s", err, refusal.pointer, refusal.path)
+				}
+				return
+			}
 			if wantDropped > 0 && oracleLegacyRustHound(t, report.Collection.Metadata) {
 				// houndbrief does not support this RustHound-CE version. It
 				// keeps the placeholders that bhq dropped, and then rejects

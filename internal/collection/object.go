@@ -52,6 +52,19 @@ type record struct {
 	Privilege        string
 }
 
+// A Trust is one element of the Trusts member of a domain entry, as the
+// collector writes it: the trust that the domain has with the target domain.
+// Load rejects a collection in which a member here has another JSON type. A
+// member that the element does not have, or that is null, is the zero value.
+type Trust struct {
+	TargetDomainName    string
+	TargetDomainSID     string `json:"TargetDomainSid"`
+	TrustDirection      string
+	TrustType           string
+	IsTransitive        bool
+	SIDFilteringEnabled bool `json:"SidFilteringEnabled"`
+}
+
 type recordWithResults struct {
 	record
 	Results []struct{}
@@ -93,7 +106,7 @@ type entrySchema struct {
 	AllowedToDelegate       []record
 	EnabledCertTemplates    []record
 	HttpEnrollmentEndpoints []record
-	Trusts                  []record
+	Trusts                  []Trust
 	LocalGroups             []recordWithResults
 	UserRights              []recordWithResults
 	Sessions                sessions

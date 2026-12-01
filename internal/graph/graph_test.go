@@ -149,6 +149,11 @@ func TestGraphType(t *testing.T) {
 // collection package checks them.
 const legacyCases = 28
 
+// typeRefusedCases is the number of golden report.json cases that Load
+// rejects for a member of the wrong JSON type, which bhq does not check. The
+// collection tests name the cases.
+const typeRefusedCases = 1
+
 // An oracleCase is a golden collection that Load accepts, with its
 // report.json decoded into JSON values.
 type oracleCase struct {
@@ -158,8 +163,9 @@ type oracleCase struct {
 }
 
 // loadOracleCases loads every golden case that has a report.json. It
-// skips the legacyCases cases that Load rejects as duplicates, and checks
-// their number.
+// skips the legacyCases cases that Load rejects as duplicates and the
+// typeRefusedCases cases that Load rejects for a member of the wrong JSON
+// type, and checks their numbers.
 func loadOracleCases(t *testing.T) []oracleCase {
 	t.Helper()
 	reports, err := filepath.Glob("../../testdata/*/want/report.json")
@@ -167,13 +173,18 @@ func loadOracleCases(t *testing.T) []oracleCase {
 		t.Fatal(err)
 	}
 	var cases []oracleCase
-	legacy := 0
+	legacy, typeRefused := 0, 0
 	for _, reportPath := range reports {
 		dir := filepath.Dir(filepath.Dir(reportPath))
 		c, err := collection.Load(os.DirFS(filepath.Join(dir, "input")))
 		var dup *collection.DuplicateError
 		if errors.As(err, &dup) {
 			legacy++
+			continue
+		}
+		var semantic *json.SemanticError
+		if errors.As(err, &semantic) {
+			typeRefused++
 			continue
 		}
 		if err != nil {
@@ -191,6 +202,9 @@ func loadOracleCases(t *testing.T) []oracleCase {
 	}
 	if legacy != legacyCases {
 		t.Errorf("Load rejects %d report.json cases as duplicates, want %d", legacy, legacyCases)
+	}
+	if typeRefused != typeRefusedCases {
+		t.Errorf("Load rejects %d report.json cases for a member of the wrong JSON type, want %d", typeRefused, typeRefusedCases)
 	}
 	return cases
 }

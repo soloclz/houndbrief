@@ -113,22 +113,33 @@ func TestBuildCollection(t *testing.T) {
 // because houndbrief does not support their RustHound-CE version.
 const legacyCases = 28
 
+// typeRefusedCases is the number of golden report.json cases that Load
+// rejects for a member of the wrong JSON type, which bhq does not check. The
+// collection tests name the cases.
+const typeRefusedCases = 1
+
 // forEachGolden runs check as a subtest for each golden report.json case that
 // Load accepts, with the collection of the case and the decoded report.json.
-// It checks that Load rejects legacyCases of the cases as duplicates.
+// It checks that Load rejects legacyCases of the cases as duplicates and
+// typeRefusedCases of the cases for a member of the wrong JSON type.
 func forEachGolden(t *testing.T, check func(t *testing.T, c collection.Collection, want map[string]any)) {
 	t.Helper()
 	reports, err := filepath.Glob("../../testdata/*/want/report.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	legacy := 0
+	legacy, typeRefused := 0, 0
 	for _, reportPath := range reports {
 		dir := filepath.Dir(filepath.Dir(reportPath))
 		c, err := collection.Load(os.DirFS(filepath.Join(dir, "input")))
 		var dup *collection.DuplicateError
 		if errors.As(err, &dup) {
 			legacy++
+			continue
+		}
+		var semantic *json.SemanticError
+		if errors.As(err, &semantic) {
+			typeRefused++
 			continue
 		}
 		t.Run(filepath.Base(dir), func(t *testing.T) {
@@ -148,6 +159,9 @@ func forEachGolden(t *testing.T, check func(t *testing.T, c collection.Collectio
 	}
 	if legacy != legacyCases {
 		t.Errorf("Load rejects %d report.json cases as duplicates, want %d", legacy, legacyCases)
+	}
+	if typeRefused != typeRefusedCases {
+		t.Errorf("Load rejects %d report.json cases for a member of the wrong JSON type, want %d", typeRefused, typeRefusedCases)
 	}
 }
 

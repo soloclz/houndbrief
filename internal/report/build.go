@@ -182,6 +182,29 @@ type RBCD struct {
 	Principals []string `json:"principals"`
 }
 
+// A Trust is one trust that a domain of the collection has with another
+// domain.
+type Trust struct {
+	// Domain is the name that graph.Graph.QualifiedName gives for the
+	// domain that has the trust. Target and TargetSID are the name and the
+	// SID of the other domain.
+	Domain    string `json:"domain"`
+	Target    string `json:"target"`
+	TargetSID string `json:"target_sid"`
+
+	// Direction and Type are the names that the collector writes, such as
+	// Outbound and ParentChild.
+	Direction string `json:"direction"`
+	Type      string `json:"type"`
+
+	// Transitive is true if the trust also applies to the domains that
+	// the target domain trusts. SIDFiltering is true if the trust removes
+	// the SIDs of other domains from a ticket, which stops an attack with
+	// SID history.
+	Transitive   bool `json:"transitive"`
+	SIDFiltering bool `json:"sid_filtering"`
+}
+
 // A Delegation holds the delegation settings of the accounts of a
 // collection.
 type Delegation struct {
@@ -231,6 +254,10 @@ type Report struct {
 
 	// Delegation holds the delegation settings that an attacker can use.
 	Delegation Delegation `json:"delegation"`
+
+	// Trusts holds the trusts of each domain, in the order of the
+	// collection.
+	Trusts []Trust `json:"trusts"`
 }
 
 // Build returns the report of c.
@@ -243,6 +270,7 @@ func Build(c collection.Collection) Report {
 	r.Kerberoastable = buildKerberoastable(c, g)
 	r.PropertyClues = buildPropertyClues(c, g)
 	r.Delegation = buildDelegation(c, g)
+	r.Trusts = buildTrusts(c, g)
 	r.Collection = col
 	r.Analysis.Scope = scope
 	r.Analysis.Warnings = warnings
@@ -524,6 +552,37 @@ func buildDelegation(c collection.Collection, g *graph.Graph) Delegation {
 	}
 
 	return delegate
+}
+
+func buildTrusts(c collection.Collection, g *graph.Graph) []Trust {
+	var trusts []Trust
+	for _, o := range c.Objects {
+		if o.Type != "domains" {
+			continue
+		}
+
+		var obj struct {
+			Trusts []collection.Trust
+		}
+
+		if err := json.Unmarshal(o.Raw, &obj); err != nil {
+			panic(fmt.Errorf("%s: %w", o.Path, err))
+		}
+
+		trusts = append(trusts, mapFunc(obj.Trusts, func(t collection.Trust) Trust {
+			return Trust{
+				Domain:       g.QualifiedName(o.ObjectIdentifier),
+				Target:       t.TargetDomainName,
+				TargetSID:    t.TargetDomainSID,
+				Direction:    t.TrustDirection,
+				Type:         t.TrustType,
+				Transitive:   t.IsTransitive,
+				SIDFiltering: t.SIDFilteringEnabled,
+			}
+		})...)
+	}
+
+	return trusts
 }
 
 func mapFunc[T any, U any](slice []T, fn func(T) U) []U {

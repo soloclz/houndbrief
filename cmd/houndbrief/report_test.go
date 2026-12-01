@@ -226,9 +226,14 @@ func TestRunErrors(t *testing.T) {
 // because houndbrief does not support their RustHound-CE version.
 const legacyCases = 28
 
+// typeRefusedCases is the number of golden report.json cases that Load
+// rejects for a member of the wrong JSON type, which bhq does not check. The
+// collection tests name the cases.
+const typeRefusedCases = 1
+
 // TestRunMatchesOracle runs houndbrief on each golden case. A report.json
 // case gives the report of report.Build, except the legacy cases, which Load
-// rejects as duplicates. An error.txt case gives the error of Load. The
+// rejects as duplicates, and the typeRefusedCases. An error.txt case gives the error of Load. The
 // collection tests compare the reports and the errors with the golden files.
 func TestRunMatchesOracle(t *testing.T) {
 	reports, err := filepath.Glob("../../testdata/*/want/report.json")
@@ -242,13 +247,17 @@ func TestRunMatchesOracle(t *testing.T) {
 	if len(reports) == 0 || len(refusals) == 0 {
 		t.Fatal("no golden case under ../../testdata")
 	}
-	legacy := 0
+	legacy, typeRefused := 0, 0
 	for _, golden := range append(reports, refusals...) {
 		input := filepath.Join(filepath.Dir(filepath.Dir(golden)), "input")
 		_, loadErr := loadCollection(input)
 		var dup *collection.DuplicateError
+		var semantic *json.SemanticError
 		if filepath.Base(golden) == "report.json" && errors.As(loadErr, &dup) {
 			legacy++
+		}
+		if filepath.Base(golden) == "report.json" && errors.As(loadErr, &semantic) {
+			typeRefused++
 		}
 		t.Run(filepath.Base(filepath.Dir(filepath.Dir(golden))), func(t *testing.T) {
 			code, stdout, stderr := runCLI("--format", "json", input)
@@ -262,7 +271,7 @@ func TestRunMatchesOracle(t *testing.T) {
 				checkReport(t, stdout, wantReport(t, input))
 				return
 			}
-			if filepath.Base(golden) == "report.json" && !errors.As(loadErr, &dup) {
+			if filepath.Base(golden) == "report.json" && !errors.As(loadErr, &dup) && !errors.As(loadErr, &semantic) {
 				t.Fatalf("Load rejects a report.json case: %v", loadErr)
 			}
 			want := "houndbrief: " + loadErr.Error() + "\n"
@@ -273,5 +282,8 @@ func TestRunMatchesOracle(t *testing.T) {
 	}
 	if legacy != legacyCases {
 		t.Errorf("Load rejects %d report.json cases as duplicates, want %d", legacy, legacyCases)
+	}
+	if typeRefused != typeRefusedCases {
+		t.Errorf("Load rejects %d report.json cases for a member of the wrong JSON type, want %d", typeRefused, typeRefusedCases)
 	}
 }
