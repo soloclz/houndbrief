@@ -11,8 +11,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/free8ear/houndbrief/internal/collection"
-	"github.com/free8ear/houndbrief/internal/report"
+	"github.com/soloclz/houndbrief/internal/collection"
+	"github.com/soloclz/houndbrief/internal/report"
 )
 
 // section returns the member name of the JSON encoding of r, decoded into

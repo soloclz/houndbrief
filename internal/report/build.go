@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/free8ear/houndbrief/internal/collection"
-	"github.com/free8ear/houndbrief/internal/graph"
+	"github.com/soloclz/houndbrief/internal/collection"
+	"github.com/soloclz/houndbrief/internal/graph"
 )
 
 const workstationTrustAccount = 0x1000

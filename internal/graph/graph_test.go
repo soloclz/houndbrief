@@ -12,8 +12,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/free8ear/houndbrief/internal/collection"
-	"github.com/free8ear/houndbrief/internal/graph"
+	"github.com/soloclz/houndbrief/internal/collection"
+	"github.com/soloclz/houndbrief/internal/graph"
 )
 
 // load returns the Graph of a collection whose files are given as path to

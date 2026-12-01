@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"iter"
 
-	"github.com/free8ear/houndbrief/internal/collection"
+	"github.com/soloclz/houndbrief/internal/collection"
 )
 
 // MemberOf is the Relationship of an Edge from a member to its group.

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/free8ear/houndbrief/internal/collection"
-	"github.com/free8ear/houndbrief/internal/graph"
-	"github.com/free8ear/houndbrief/internal/report"
+	"github.com/soloclz/houndbrief/internal/collection"
+	"github.com/soloclz/houndbrief/internal/graph"
+	"github.com/soloclz/houndbrief/internal/report"
 )
 
 // computer returns a computer object whose SID has the RID rid in testDomain

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/free8ear/houndbrief/internal/collection"
-	"github.com/free8ear/houndbrief/internal/report"
+	"github.com/soloclz/houndbrief/internal/collection"
+	"github.com/soloclz/houndbrief/internal/report"
 )
 
 // fixture is a collection that Load accepts.

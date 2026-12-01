@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/free8ear/houndbrief/internal/collection"
-	"github.com/free8ear/houndbrief/internal/report"
+	"github.com/soloclz/houndbrief/internal/collection"
+	"github.com/soloclz/houndbrief/internal/report"
 )
 
 const usage = "usage: houndbrief [--format text|md|json] [-o FILE] <collection>"

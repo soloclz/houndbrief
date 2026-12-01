@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/free8ear/houndbrief/internal/graph"
+	"github.com/soloclz/houndbrief/internal/graph"
 )
 
 // Identifiers of the objects in TestEdges.
