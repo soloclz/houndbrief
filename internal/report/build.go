@@ -148,6 +148,17 @@ type PropertyClue struct {
 	clueProperties
 }
 
+// An UnconstrainedDelegation is one user or computer that has unconstrained
+// delegation.
+type UnconstrainedDelegation struct {
+	// Name is the name that graph.Graph.QualifiedName gives.
+	Name string `json:"name"`
+
+	// Deleted is true if AD has deleted the account. The setting applies
+	// again if someone restores it.
+	Deleted bool `json:"deleted"`
+}
+
 // A ConstrainedDelegation is the constrained delegation of one user or
 // computer: the account can get access to some services in the name of any
 // user.
@@ -167,6 +178,10 @@ type ConstrainedDelegation struct {
 	// TrustedToAuth is true if the account can get a ticket in the name
 	// of a user that did not connect to it (protocol transition).
 	TrustedToAuth bool `json:"trustedtoauth"`
+
+	// Deleted is true if AD has deleted the account. The setting applies
+	// again if someone restores it.
+	Deleted bool `json:"deleted"`
 }
 
 // An RBCD is the resource-based constrained delegation of one computer: the
@@ -180,6 +195,10 @@ type RBCD struct {
 	// member of the entry. The name of an account that the collection
 	// does not have is its SID.
 	Principals []string `json:"principals"`
+
+	// Deleted is true if AD has deleted the computer. The setting applies
+	// again if someone restores it.
+	Deleted bool `json:"deleted"`
 }
 
 // A Trust is one trust that a domain of the collection has with another
@@ -208,20 +227,20 @@ type Trust struct {
 // A Delegation holds the delegation settings of the accounts of a
 // collection.
 type Delegation struct {
-	// Unconstrained holds the names of the users and computers that have
-	// unconstrained delegation: an account that gets the TGT of each user
-	// that connects to it. Deleted objects and domain controllers are not
-	// included. A domain controller always has unconstrained delegation.
+	// Unconstrained holds the users and computers that have unconstrained
+	// delegation: an account that gets the TGT of each user that connects
+	// to it. Domain controllers are not included. A domain controller
+	// always has unconstrained delegation.
 	// It is a computer whose isdc property is true, or whose primary group
 	// has the RID 516 (Domain Controllers).
-	Unconstrained []string `json:"unconstrained"`
+	Unconstrained []UnconstrainedDelegation `json:"unconstrained"`
 
 	// Constrained holds the users and computers that have an SPN or a
-	// target for constrained delegation. Deleted objects are not included.
+	// target for constrained delegation.
 	Constrained []ConstrainedDelegation `json:"constrained"`
 
 	// RBCD holds the computers that have a principal for resource-based
-	// constrained delegation. Deleted computers are not included.
+	// constrained delegation.
 	RBCD []RBCD `json:"rbcd"`
 }
 
@@ -506,7 +525,7 @@ func buildPropertyClues(c collection.Collection, g *graph.Graph) []PropertyClue 
 func buildDelegation(c collection.Collection, g *graph.Graph) Delegation {
 	var delegate Delegation
 	for _, o := range c.Objects {
-		if (o.Type != "users" && o.Type != "computers") || g.Deleted(o.ObjectIdentifier) {
+		if o.Type != "users" && o.Type != "computers" {
 			continue
 		}
 
@@ -546,6 +565,7 @@ func buildDelegation(c collection.Collection, g *graph.Graph) Delegation {
 				SPNs:          spns,
 				Targets:       targets,
 				TrustedToAuth: obj.Properties.TrustedToAuth,
+				Deleted:       g.Deleted(o.ObjectIdentifier),
 			})
 		}
 
@@ -562,6 +582,7 @@ func buildDelegation(c collection.Collection, g *graph.Graph) Delegation {
 				delegate.RBCD = append(delegate.RBCD, RBCD{
 					Target:     g.QualifiedName(o.ObjectIdentifier),
 					Principals: principals,
+					Deleted:    g.Deleted(o.ObjectIdentifier),
 				})
 			}
 		}
@@ -572,7 +593,8 @@ func buildDelegation(c collection.Collection, g *graph.Graph) Delegation {
 			continue
 		}
 
-		delegate.Unconstrained = append(delegate.Unconstrained, g.QualifiedName(o.ObjectIdentifier))
+		ud := UnconstrainedDelegation{Name: g.QualifiedName(o.ObjectIdentifier), Deleted: g.Deleted(o.ObjectIdentifier)}
+		delegate.Unconstrained = append(delegate.Unconstrained, ud)
 	}
 
 	return delegate

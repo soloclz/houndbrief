@@ -31,6 +31,30 @@ func delegation(t *testing.T, c collection.Collection, name string) any {
 	return value
 }
 
+// liveRows returns the rows of the delegation member name whose deleted
+// member is false, without that member. bhq does not list deleted objects.
+// liveRows stops the test if a row does not have a bool deleted member.
+func liveRows(t *testing.T, c collection.Collection, name string) []any {
+	t.Helper()
+	rows, ok := delegation(t, c, name).([]any)
+	if !ok {
+		t.Fatalf("delegation.%s is not an array", name)
+	}
+	live := []any{}
+	for i, row := range rows {
+		row, _ := row.(map[string]any)
+		deleted, ok := row["deleted"].(bool)
+		if !ok {
+			t.Fatalf("delegation.%s[%d] = %s, want a JSON object with a bool deleted member", name, i, format(row))
+		}
+		if !deleted {
+			delete(row, "deleted")
+			live = append(live, row)
+		}
+	}
+	return live
+}
+
 func TestBuildUnconstrainedDelegation(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -50,18 +74,23 @@ func TestBuildUnconstrainedDelegation(t *testing.T) {
 			computer("2007", `"Properties": {"samaccountname": "WS07$", "UnconstrainedDelegation": true}`),
 			user("1101", `"Properties": {"samaccountname": "svc_web", "unconstraineddelegation": true}`),
 			computer("2001", `"Properties": {"samaccountname": "WEB01$", "unconstraineddelegation": true}`),
-		}, `["WEB02$", "svc_web", "WEB01$"]`},
+		}, `[{"name": "WEB02$", "deleted": false}, {"name": "svc_web", "deleted": false}, {"name": "WEB01$", "deleted": false}]`},
+		// A deleted account is listed, because its setting applies again if
+		// someone restores it. A deleted domain controller is not listed.
 		{"deleted", []collection.Object{
 			computer("2001", `"IsDeleted": true, "Properties": {"samaccountname": "WEB01$", "unconstraineddelegation": true}`),
 			user("1101", `"IsDeleted": true, "Properties": {"samaccountname": "svc_web", "unconstraineddelegation": true}`),
 			computer("2002", `"IsDeleted": false, "Properties": {"samaccountname": "WEB02$", "unconstraineddelegation": true}`),
-		}, `["WEB02$"]`},
+			computer("2003", `"IsDeleted": null, "Properties": {"samaccountname": "WEB03$", "unconstraineddelegation": true}`),
+			computer("1001", `"IsDeleted": true, "Properties": {"samaccountname": "DC01$", "unconstraineddelegation": true, "isdc": true}`),
+		}, `[{"name": "WEB01$", "deleted": true}, {"name": "svc_web", "deleted": true},
+			{"name": "WEB02$", "deleted": false}, {"name": "WEB03$", "deleted": false}]`},
 		// Only users and computers are listed.
 		{"other types", []collection.Object{
 			account("groups", testDomain+"-1601", `"Properties": {"samaccountname": "admins", "unconstraineddelegation": true}`),
 			account("domains", testDomain, `"Properties": {"name": "TEST.LOCAL", "unconstraineddelegation": true}`),
 			computer("2001", `"Properties": {"samaccountname": "WEB01$", "unconstraineddelegation": true}`),
-		}, `["WEB01$"]`},
+		}, `[{"name": "WEB01$", "deleted": false}]`},
 		// A domain controller always has unconstrained delegation, so it is
 		// not listed. A computer is a domain controller if its isdc property
 		// is true.
@@ -71,7 +100,7 @@ func TestBuildUnconstrainedDelegation(t *testing.T) {
 			computer("2002", `"Properties": {"samaccountname": "WEB02$", "unconstraineddelegation": true, "isdc": null}`),
 			// Member names are case-sensitive, so this is another member.
 			computer("2003", `"Properties": {"samaccountname": "WEB03$", "unconstraineddelegation": true, "IsDC": true}`),
-		}, `["WEB01$", "WEB02$", "WEB03$"]`},
+		}, `[{"name": "WEB01$", "deleted": false}, {"name": "WEB02$", "deleted": false}, {"name": "WEB03$", "deleted": false}]`},
 		// A computer is also a domain controller if its primary group is
 		// Domain Controllers, whose RID is 516. The domain part of the SID
 		// is not compared.
@@ -83,11 +112,11 @@ func TestBuildUnconstrainedDelegation(t *testing.T) {
 			computer("2002", `"PrimaryGroupSID": "S-1-5-21-1-1-1-1516", "Properties": {"samaccountname": "WEB02$", "unconstraineddelegation": true}`),
 			computer("2003", `"PrimaryGroupSID": null, "Properties": {"samaccountname": "WEB03$", "unconstraineddelegation": true}`),
 			computer("2004", `"PrimaryGroupSID": "516", "Properties": {"samaccountname": "WEB04$", "unconstraineddelegation": true}`),
-		}, `["WEB01$", "WEB02$", "WEB03$", "WEB04$"]`},
+		}, `[{"name": "WEB01$", "deleted": false}, {"name": "WEB02$", "deleted": false}, {"name": "WEB03$", "deleted": false}, {"name": "WEB04$", "deleted": false}]`},
 		// Only a computer can be a domain controller.
 		{"user with the signs of a domain controller", []collection.Object{
 			user("1101", `"PrimaryGroupSID": "S-1-5-21-1-1-1-516", "Properties": {"samaccountname": "svc_web", "unconstraineddelegation": true, "isdc": true}`),
-		}, `["svc_web"]`},
+		}, `[{"name": "svc_web", "deleted": false}]`},
 		// The name is the one that includes the domain: the name property,
 		// or else samaccountname, or else the ObjectIdentifier.
 		{"name", []collection.Object{
@@ -95,7 +124,7 @@ func TestBuildUnconstrainedDelegation(t *testing.T) {
 			account("computers", "S-1-5-21-2-2-2-2001", `"Properties": {"name": "WEB01.CHILD.TEST.LOCAL", "samaccountname": "WEB01$", "unconstraineddelegation": true}`),
 			computer("2002", `"Properties": {"samaccountname": "WEB02$", "unconstraineddelegation": true}`),
 			computer("2003", `"Properties": {"unconstraineddelegation": true}`),
-		}, `["WEB01.TEST.LOCAL", "WEB01.CHILD.TEST.LOCAL", "WEB02$", "S-1-5-21-1-1-1-2003"]`},
+		}, `[{"name": "WEB01.TEST.LOCAL", "deleted": false}, {"name": "WEB01.CHILD.TEST.LOCAL", "deleted": false}, {"name": "WEB02$", "deleted": false}, {"name": "S-1-5-21-1-1-1-2003", "deleted": false}]`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -109,20 +138,17 @@ func TestBuildUnconstrainedDelegation(t *testing.T) {
 
 // TestBuildUnconstrainedDelegationMatchesOracle compares the
 // delegation.unconstrained member of each golden report.json with Build.
-// Three things are different in bhq, and the test removes them before it
+// These things are different in bhq, and the test removes them before it
 // compares: bhq writes the samaccountname, bhq lists computers before users,
-// and bhq lists domain controllers.
+// bhq lists domain controllers, and bhq does not list deleted accounts.
 func TestBuildUnconstrainedDelegationMatchesOracle(t *testing.T) {
 	listed, controllers := 0, 0
 	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
 		g := graph.New(c)
-		gotNames, ok := delegation(t, c, "unconstrained").([]any)
-		if !ok {
-			t.Fatal("delegation.unconstrained is not an array")
-		}
 		// The names that bhq writes for the objects that houndbrief lists.
 		got := []any{}
-		for _, name := range gotNames {
+		for _, row := range liveRows(t, c, "unconstrained") {
+			name := row.(map[string]any)["name"]
 			var short []string
 			for _, o := range c.Objects {
 				if (o.Type == "users" || o.Type == "computers") && g.QualifiedName(o.ObjectIdentifier) == name {
@@ -180,9 +206,9 @@ func TestBuildConstrainedDelegation(t *testing.T) {
 			user("1101", `"Properties": {"samaccountname": "alice", "allowedtodelegate": ["HTTP/backend.test.local"]}`),
 			user("1102", `"Properties": {"samaccountname": "bob"}, "AllowedToDelegate": [{"ObjectIdentifier": "S-1-5-21-1-1-1-2002"}]`),
 		}, `[
-			{"name": "FRONTEND$", "spns": ["HTTP/backend.test.local", "CIFS/backend.test.local"], "targets": ["BACKEND.TEST.LOCAL"], "trustedtoauth": false},
-			{"name": "alice", "spns": ["HTTP/backend.test.local"], "targets": [], "trustedtoauth": false},
-			{"name": "bob", "spns": [], "targets": ["BACKEND.TEST.LOCAL"], "trustedtoauth": false}
+			{"name": "FRONTEND$", "spns": ["HTTP/backend.test.local", "CIFS/backend.test.local"], "targets": ["BACKEND.TEST.LOCAL"], "trustedtoauth": false, "deleted": false},
+			{"name": "alice", "spns": ["HTTP/backend.test.local"], "targets": [], "trustedtoauth": false, "deleted": false},
+			{"name": "bob", "spns": [], "targets": ["BACKEND.TEST.LOCAL"], "trustedtoauth": false, "deleted": false}
 		]`},
 		{"not listed", []collection.Object{
 			user("1101", `"Properties": {"samaccountname": "a"}`),
@@ -194,15 +220,21 @@ func TestBuildConstrainedDelegation(t *testing.T) {
 			// Member names are case-sensitive, so these are other members.
 			user("1106", `"Properties": {"samaccountname": "f", "AllowedToDelegate": ["HTTP/x"]}, "allowedtodelegate": [{"ObjectIdentifier": "S-1-5-21-1-1-1-2002"}]`),
 			// trustedtoauth does not list an account.
-			user("1107", `"Properties": {"samaccountname": "g", "trustedtoauth": true}`),
+			user("1107", `"Properties": {"samaccountname": "g", "trustedtoauth": true, "deleted": false}`),
 			// Only users and computers are listed.
 			account("groups", testDomain+"-1601", `"Properties": {"samaccountname": "admins", "allowedtodelegate": ["HTTP/x"]}`),
 		}, `[]`},
+		// A deleted account is listed, because its setting applies again if
+		// someone restores it.
 		{"deleted", []collection.Object{
 			user("1101", `"IsDeleted": true, "Properties": {"samaccountname": "alice", "allowedtodelegate": ["HTTP/x"]}`),
 			computer("2001", `"IsDeleted": true, "Properties": {"samaccountname": "FRONTEND$"}, "AllowedToDelegate": [{"ObjectIdentifier": "S-1-5-21-1-1-1-2002"}]`),
 			user("1102", `"IsDeleted": false, "Properties": {"samaccountname": "bob", "allowedtodelegate": ["HTTP/x"]}`),
-		}, `[{"name": "bob", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false}]`},
+		}, `[
+			{"name": "alice", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false, "deleted": true},
+			{"name": "FRONTEND$", "spns": [], "targets": ["S-1-5-21-1-1-1-2002"], "trustedtoauth": false, "deleted": true},
+			{"name": "bob", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false, "deleted": false}
+		]`},
 		// A target is the name that graph.Graph.QualifiedName gives for its
 		// ObjectIdentifier. For a target that the collection does not have,
 		// that is the ObjectIdentifier: a collector that cannot find the
@@ -215,19 +247,19 @@ func TestBuildConstrainedDelegation(t *testing.T) {
 				`{"ObjectIdentifier": "OUTSIDE.OTHER.LOCAL", "ObjectType": "Computer"}, {"ObjectType": "Computer"}, `+
 				`{"ObjectIdentifier": "S-1-5-21-1-1-1-2002"}, {"ObjectIdentifier": "S-1-5-21-1-1-1-2003"}, {"ObjectIdentifier": "S-1-5-21-1-1-1-2002"}]`),
 		}, `[{"name": "alice", "spns": [], "trustedtoauth": false,
-			"targets": ["OUTSIDE.OTHER.LOCAL", "BACKEND.TEST.LOCAL", "OLD.TEST.LOCAL", "BACKEND.TEST.LOCAL"]}]`},
+			"targets": ["OUTSIDE.OTHER.LOCAL", "BACKEND.TEST.LOCAL", "OLD.TEST.LOCAL", "BACKEND.TEST.LOCAL"], "deleted": false}]`},
 		// trustedtoauth is true if the account can get a ticket in the name
 		// of a user that did not connect to it (protocol transition).
 		{"trustedtoauth", []collection.Object{
-			user("1101", `"Properties": {"samaccountname": "a", "allowedtodelegate": ["HTTP/x"], "trustedtoauth": true}`),
-			user("1102", `"Properties": {"samaccountname": "b", "allowedtodelegate": ["HTTP/x"], "trustedtoauth": false}`),
+			user("1101", `"Properties": {"samaccountname": "a", "allowedtodelegate": ["HTTP/x"], "trustedtoauth": true, "deleted": false}`),
+			user("1102", `"Properties": {"samaccountname": "b", "allowedtodelegate": ["HTTP/x"], "trustedtoauth": false, "deleted": false}`),
 			user("1103", `"Properties": {"samaccountname": "c", "allowedtodelegate": ["HTTP/x"], "trustedtoauth": null}`),
 			user("1104", `"Properties": {"samaccountname": "d", "allowedtodelegate": ["HTTP/x"]}`),
 		}, `[
-			{"name": "a", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": true},
-			{"name": "b", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false},
-			{"name": "c", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false},
-			{"name": "d", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false}
+			{"name": "a", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": true, "deleted": false},
+			{"name": "b", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false, "deleted": false},
+			{"name": "c", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false, "deleted": false},
+			{"name": "d", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false, "deleted": false}
 		]`},
 		// The name is the one that includes the domain. A domain controller
 		// is listed.
@@ -236,9 +268,9 @@ func TestBuildConstrainedDelegation(t *testing.T) {
 			computer("1001", `"PrimaryGroupSID": "S-1-5-21-1-1-1-516", "Properties": {"name": "DC01.TEST.LOCAL", "isdc": true, "allowedtodelegate": ["HTTP/x"]}`),
 			user("1102", `"Properties": {"allowedtodelegate": ["HTTP/x"]}`),
 		}, `[
-			{"name": "ALICE@TEST.LOCAL", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false},
-			{"name": "DC01.TEST.LOCAL", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false},
-			{"name": "S-1-5-21-1-1-1-1102", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false}
+			{"name": "ALICE@TEST.LOCAL", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false, "deleted": false},
+			{"name": "DC01.TEST.LOCAL", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false, "deleted": false},
+			{"name": "S-1-5-21-1-1-1-1102", "spns": ["HTTP/x"], "targets": [], "trustedtoauth": false, "deleted": false}
 		]`},
 	}
 	for _, tt := range tests {
@@ -258,6 +290,7 @@ func TestBuildConstrainedDelegation(t *testing.T) {
 //   - A target is a name, and bhq writes {id, name, type, resolved}.
 //   - A row has the member trustedtoauth, which bhq does not write here. No
 //     golden row is of an account whose trustedtoauth is true.
+//   - bhq does not list deleted accounts.
 //
 // bhq writes the samaccountname and lists computers before users, so the
 // test changes the names of houndbrief and sorts the rows.
@@ -265,10 +298,7 @@ func TestBuildConstrainedDelegationMatchesOracle(t *testing.T) {
 	rows := 0
 	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
 		g := graph.New(c)
-		got, ok := delegation(t, c, "constrained").([]any)
-		if !ok {
-			t.Fatal("delegation.constrained is not an array")
-		}
+		got := liveRows(t, c, "constrained")
 		for i, row := range got {
 			row, ok := row.(map[string]any)
 			if !ok {
@@ -328,8 +358,8 @@ func TestBuildRBCD(t *testing.T) {
 			computer("2002", `"Properties": {"name": "WS02.TEST.LOCAL"}, "AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004", "ObjectType": "User"}]`),
 			computer("2001", `"Properties": {"name": "WS01.TEST.LOCAL"}, "AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
 		}, `[
-			{"target": "WS02.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"]},
-			{"target": "WS01.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"]}
+			{"target": "WS02.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"], "deleted": false},
+			{"target": "WS01.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"], "deleted": false}
 		]`},
 		{"not listed", []collection.Object{
 			dave,
@@ -344,16 +374,21 @@ func TestBuildRBCD(t *testing.T) {
 			user("1101", `"Properties": {"samaccountname": "alice"}, "AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
 			account("groups", testDomain+"-1601", `"Properties": {"samaccountname": "admins"}, "AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
 		}, `[]`},
+		// A deleted computer is listed, because its setting applies again
+		// if someone restores it.
 		{"deleted computer", []collection.Object{
 			dave,
 			computer("2001", `"IsDeleted": true, "Properties": {"name": "WS01.TEST.LOCAL"}, "AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
 			computer("2002", `"IsDeleted": false, "Properties": {"name": "WS02.TEST.LOCAL"}, "AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
-		}, `[{"target": "WS02.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"]}]`},
+		}, `[
+			{"target": "WS01.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"], "deleted": true},
+			{"target": "WS02.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"], "deleted": false}
+		]`},
 		// A principal is the name that graph.Graph.QualifiedName gives for
 		// its ObjectIdentifier. For a principal that the collection does not
 		// have, that is the ObjectIdentifier. Principals keep the order of
-		// AllowedToAct. A principal with no ObjectIdentifier is ignored, and
-		// a deleted principal is listed.
+		// AllowedToAct. A principal with no ObjectIdentifier is ignored. A
+		// deleted principal is listed, and deleted is about the computer.
 		{"names", []collection.Object{
 			dave,
 			user("1005", `"IsDeleted": true, "Properties": {"name": "OLD@TEST.LOCAL"}`),
@@ -365,9 +400,9 @@ func TestBuildRBCD(t *testing.T) {
 			computer("1001", `"PrimaryGroupSID": "S-1-5-21-1-1-1-516", "Properties": {"name": "DC01.TEST.LOCAL", "isdc": true}, `+
 				`"AllowedToAct": [{"ObjectIdentifier": "S-1-5-21-1-1-1-1004"}]`),
 		}, `[
-			{"target": "WS01$", "principals": ["S-1-5-21-99-99-99-1001", "DAVE@TEST.LOCAL", "OLD@TEST.LOCAL", "DAVE@TEST.LOCAL"]},
-			{"target": "S-1-5-21-1-1-1-2002", "principals": ["DAVE@TEST.LOCAL"]},
-			{"target": "DC01.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"]}
+			{"target": "WS01$", "principals": ["S-1-5-21-99-99-99-1001", "DAVE@TEST.LOCAL", "OLD@TEST.LOCAL", "DAVE@TEST.LOCAL"], "deleted": false},
+			{"target": "S-1-5-21-1-1-1-2002", "principals": ["DAVE@TEST.LOCAL"], "deleted": false},
+			{"target": "DC01.TEST.LOCAL", "principals": ["DAVE@TEST.LOCAL"], "deleted": false}
 		]`},
 	}
 	for _, tt := range tests {
@@ -383,7 +418,8 @@ func TestBuildRBCD(t *testing.T) {
 // TestBuildRBCDMatchesOracle compares the delegation.rbcd member of each
 // golden report.json with Build, after it changes the golden rows to the
 // format of houndbrief: a row has no target_id and no source_file, and a
-// principal is a name, where bhq writes {id, name, type, resolved}.
+// principal is a name, where bhq writes {id, name, type, resolved}. bhq does
+// not list deleted computers.
 func TestBuildRBCDMatchesOracle(t *testing.T) {
 	rows := 0
 	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
@@ -397,8 +433,8 @@ func TestBuildRBCDMatchesOracle(t *testing.T) {
 			wantRows = append(wantRows, map[string]any{"target": row["target"], "principals": principals})
 		}
 		rows += len(wantRows)
-		got := delegation(t, c, "rbcd")
-		for _, d := range diffJSON("delegation.rbcd", got, any(wantRows)) {
+		got := liveRows(t, c, "rbcd")
+		for _, d := range diffJSON("delegation.rbcd", any(got), any(wantRows)) {
 			t.Error(d)
 		}
 	})
