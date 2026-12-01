@@ -225,6 +225,22 @@ type Delegation struct {
 	RBCD []RBCD `json:"rbcd"`
 }
 
+// A DCSyncGrant is one principal that can DCSync one domain: the Aces of the
+// domain give it the right DCSync, or the two rights GetChanges and
+// GetChangesAll. With these rights the principal can get the password hash
+// of each account of the domain.
+type DCSyncGrant struct {
+	// Domain and Principal are the names that graph.Graph.QualifiedName
+	// gives. The name of a principal that the collection does not have is
+	// its SID.
+	Domain    string `json:"domain"`
+	Principal string `json:"principal"`
+
+	// Deleted is true if AD has deleted the principal. The rights apply
+	// again if someone restores it.
+	Deleted bool `json:"deleted"`
+}
+
 // A Report is the report of a collection.
 type Report struct {
 	Collection Collection `json:"collection"`
@@ -258,6 +274,13 @@ type Report struct {
 	// Trusts holds the trusts of each domain, in the order of the
 	// collection.
 	Trusts []Trust `json:"trusts"`
+
+	// DCSync holds the principals that can DCSync a domain, without the
+	// principals that each AD domain gives the rights: Domain Admins,
+	// Domain Controllers, Enterprise Admins, Administrators and Enterprise
+	// Domain Controllers. A principal that gets the two rights only
+	// through its groups is not included.
+	DCSync []DCSyncGrant `json:"dcsync"`
 }
 
 // Build returns the report of c.
@@ -271,6 +294,7 @@ func Build(c collection.Collection) Report {
 	r.PropertyClues = buildPropertyClues(c, g)
 	r.Delegation = buildDelegation(c, g)
 	r.Trusts = buildTrusts(c, g)
+	r.DCSync = buildDCSync(c, g)
 	r.Collection = col
 	r.Analysis.Scope = scope
 	r.Analysis.Warnings = warnings
@@ -583,6 +607,65 @@ func buildTrusts(c collection.Collection, g *graph.Graph) []Trust {
 	}
 
 	return trusts
+}
+
+func buildDCSync(c collection.Collection, g *graph.Graph) []DCSyncGrant {
+	var dcsync []DCSyncGrant
+	for _, o := range c.Objects {
+		if o.Type != "domains" {
+			continue
+		}
+
+		var obj struct {
+			Aces []struct {
+				PrincipalSID string
+				RightName    string
+			}
+		}
+
+		if err := json.Unmarshal(o.Raw, &obj); err != nil {
+			panic(fmt.Errorf("%s: %w", o.Path, err))
+		}
+
+		var principals []string
+		pToRights := make(map[string][]string)
+		for _, ace := range obj.Aces {
+			if ace.PrincipalSID == "" {
+				continue
+			}
+
+			if pToRights[ace.PrincipalSID] == nil {
+				principals = append(principals, ace.PrincipalSID)
+			}
+
+			pToRights[ace.PrincipalSID] = append(pToRights[ace.PrincipalSID], ace.RightName)
+		}
+
+		for _, p := range principals {
+			if isDefaultDCSyncHolder(p) {
+				continue
+			}
+
+			rights := pToRights[p]
+			if !slices.Contains(rights, "DCSync") && (!slices.Contains(rights, "GetChanges") || !slices.Contains(rights, "GetChangesAll")) {
+				continue
+			}
+
+			dcsync = append(dcsync, DCSyncGrant{
+				Domain:    g.QualifiedName(o.ObjectIdentifier),
+				Principal: g.QualifiedName(p),
+				Deleted:   g.Deleted(p),
+			})
+		}
+	}
+
+	return dcsync
+}
+
+func isDefaultDCSyncHolder(id string) bool {
+	return slices.ContainsFunc([]string{"-512", "-516", "-519", "-544", "S-1-5-9"}, func(s string) bool {
+		return strings.HasSuffix(id, s)
+	})
 }
 
 func mapFunc[T any, U any](slice []T, fn func(T) U) []U {
