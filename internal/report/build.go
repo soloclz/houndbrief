@@ -84,6 +84,20 @@ type Analysis struct {
 	Warnings []string `json:"warnings"`
 }
 
+// An ASREPRoastableUser is a user that does not need Kerberos
+// pre-authentication. Any user can get an AS-REP for it, which is encrypted
+// with a key from the password of the user, and try to crack the password
+// offline.
+type ASREPRoastableUser struct {
+	// Name is the name that graph.Graph.QualifiedName gives, which includes
+	// the domain if the entry has the name property.
+	Name string `json:"name"`
+
+	// Deleted is true if AD has deleted the user. The user can be attacked
+	// again if someone restores it.
+	Deleted bool `json:"deleted"`
+}
+
 // A KerberoastableUser is a user that has a service principal name (SPN). Any
 // user can get a service ticket for the SPN, which is encrypted with a key
 // from the password of the user, and try to crack the password offline.
@@ -105,6 +119,10 @@ type KerberoastableUser struct {
 	// null.
 	Enabled    *bool  `json:"enabled"`
 	PwdLastSet *int64 `json:"pwdlastset"`
+
+	// Deleted is true if AD has deleted the user. The user can be attacked
+	// again if someone restores it.
+	Deleted bool `json:"deleted"`
 }
 
 // clueProperties holds the members of the Properties of an entry that
@@ -265,17 +283,13 @@ type Report struct {
 	Collection Collection `json:"collection"`
 	Analysis   Analysis   `json:"analysis"`
 
-	// ASREPRoastable holds the names of the users that are not deleted and
-	// whose dontreqpreauth property is true, in the order of
-	// collection.Collection.Objects. Such a user does not need Kerberos
-	// pre-authentication, so any user can get an AS-REP for it and try to
-	// crack its password offline. A name is the one that
-	// graph.Graph.QualifiedName gives, which includes the domain if the entry
-	// has the name property.
-	ASREPRoastable []string `json:"asreproastable"`
+	// ASREPRoastable holds the users whose dontreqpreauth property is true,
+	// in the order of collection.Collection.Objects. Deleted users are
+	// included.
+	ASREPRoastable []ASREPRoastableUser `json:"asreproastable"`
 
-	// Kerberoastable holds the users that are not deleted and whose hasspn
-	// property is true, in the order of collection.Collection.Objects. The
+	// Kerberoastable holds the users whose hasspn property is true, in the
+	// order of collection.Collection.Objects. Deleted users are included. The
 	// krbtgt account and the managed service accounts are not in it, because
 	// AD sets their passwords to random values. A managed service account,
 	// such as a gMSA, has a samaccountname that ends with $ and the bit
@@ -416,10 +430,10 @@ func buildCollectionAndWarnings(c collection.Collection) (Collection, []string) 
 	return col, warnings
 }
 
-func buildASREPRoastable(c collection.Collection, g *graph.Graph) []string {
-	var result []string
+func buildASREPRoastable(c collection.Collection, g *graph.Graph) []ASREPRoastableUser {
+	var result []ASREPRoastableUser
 	for _, o := range c.Objects {
-		if o.Type != "users" || g.Deleted(o.ObjectIdentifier) {
+		if o.Type != "users" {
 			continue
 		}
 
@@ -437,7 +451,10 @@ func buildASREPRoastable(c collection.Collection, g *graph.Graph) []string {
 			continue
 		}
 
-		result = append(result, g.QualifiedName(o.ObjectIdentifier))
+		result = append(result, ASREPRoastableUser{
+			Name:    g.QualifiedName(o.ObjectIdentifier),
+			Deleted: g.Deleted(o.ObjectIdentifier),
+		})
 	}
 	return result
 }
@@ -445,7 +462,7 @@ func buildASREPRoastable(c collection.Collection, g *graph.Graph) []string {
 func buildKerberoastable(c collection.Collection, g *graph.Graph) []KerberoastableUser {
 	var result []KerberoastableUser
 	for _, o := range c.Objects {
-		if o.Type != "users" || g.Deleted(o.ObjectIdentifier) {
+		if o.Type != "users" {
 			continue
 		}
 
@@ -477,6 +494,7 @@ func buildKerberoastable(c collection.Collection, g *graph.Graph) []Kerberoastab
 			AdminCount: obj.Properties.AdminCount,
 			Enabled:    obj.Properties.Enabled,
 			PwdLastSet: obj.Properties.PwdLastSet,
+			Deleted:    g.Deleted(o.ObjectIdentifier),
 		}
 
 		result = append(result, kb)

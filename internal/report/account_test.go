@@ -46,11 +46,15 @@ func TestBuildASREPRoastable(t *testing.T) {
 			// Member names are case-sensitive, so this is another member.
 			user("1106", `"Properties": {"samaccountname": "erin", "DontReqPreauth": true}`),
 			user("1100", `"Properties": {"samaccountname": "amy", "dontreqpreauth": true}`),
-		}, `["bob", "amy"]`},
+		}, `[{"name": "bob", "deleted": false}, {"name": "amy", "deleted": false}]`},
+		// A deleted user is listed, because its setting applies again if
+		// someone restores it.
 		{"deleted user", []collection.Object{
 			user("1101", `"IsDeleted": true, "Properties": {"samaccountname": "bob", "dontreqpreauth": true}`),
 			user("1102", `"IsDeleted": false, "Properties": {"samaccountname": "amy", "dontreqpreauth": true}`),
-		}, `["amy"]`},
+			user("1103", `"IsDeleted": null, "Properties": {"samaccountname": "cal", "dontreqpreauth": true}`),
+			user("1104", `"IsDeleted": true, "Properties": {"samaccountname": "dan", "dontreqpreauth": false}`),
+		}, `[{"name": "bob", "deleted": true}, {"name": "amy", "deleted": false}, {"name": "cal", "deleted": false}]`},
 		// The name is the one that includes the domain, so that two users
 		// with the same samaccountname in different domains have different
 		// names: the name property, or else samaccountname, or else the
@@ -60,7 +64,7 @@ func TestBuildASREPRoastable(t *testing.T) {
 			account("users", "S-1-5-21-2-2-2-1101", `"Properties": {"name": "FRANK@CHILD.TEST.LOCAL", "samaccountname": "frank", "dontreqpreauth": true}`),
 			user("1102", `"Properties": {"name": "", "samaccountname": "gina", "dontreqpreauth": true}`),
 			user("1103", `"Properties": {"dontreqpreauth": true}`),
-		}, `["FRANK@TEST.LOCAL", "FRANK@CHILD.TEST.LOCAL", "gina", "S-1-5-21-1-1-1-1103"]`},
+		}, `[{"name": "FRANK@TEST.LOCAL", "deleted": false}, {"name": "FRANK@CHILD.TEST.LOCAL", "deleted": false}, {"name": "gina", "deleted": false}, {"name": "S-1-5-21-1-1-1-1103", "deleted": false}]`},
 		// Only users count.
 		{"other types", []collection.Object{
 			account("computers", testDomain+"-1000", `"Properties": {"samaccountname": "WS01$", "dontreqpreauth": true}`),
@@ -99,22 +103,58 @@ func bhqName(t *testing.T, c collection.Collection, name any) string {
 	return short[0]
 }
 
-// TestBuildASREPRoastableMatchesOracle compares the asreproastable member of
-// each golden report.json with Build, with the names that bhq writes.
-func TestBuildASREPRoastableMatchesOracle(t *testing.T) {
-	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
-		got, ok := section(t, report.Build(c), "asreproastable").([]any)
+// liveAccounts returns the rows of the report member name whose deleted
+// member is false, without that member, and the number of the other rows.
+// bhq does not list deleted users. liveAccounts stops the test if a row does
+// not have a bool deleted member.
+func liveAccounts(t *testing.T, c collection.Collection, name string) (live []map[string]any, deleted int) {
+	t.Helper()
+	rows, ok := section(t, report.Build(c), name).([]any)
+	if !ok {
+		t.Fatalf("%s is not an array", name)
+	}
+	for i, row := range rows {
+		row, _ := row.(map[string]any)
+		isDeleted, ok := row["deleted"].(bool)
 		if !ok {
-			t.Fatal("asreproastable is not an array")
+			t.Fatalf("%s[%d] = %s, want a JSON object with a bool deleted member", name, i, format(row))
 		}
-		for i, name := range got {
-			got[i] = bhqName(t, c, name)
+		if isDeleted {
+			deleted++
+			continue
+		}
+		delete(row, "deleted")
+		live = append(live, row)
+	}
+	return live, deleted
+}
+
+// TestBuildASREPRoastableMatchesOracle compares the asreproastable member of
+// each golden report.json with Build. bhq writes a list of samaccountnames
+// and does not list deleted users.
+func TestBuildASREPRoastableMatchesOracle(t *testing.T) {
+	deleted := 0
+	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
+		live, n := liveAccounts(t, c, "asreproastable")
+		deleted += n
+		got := []any{}
+		for _, row := range live {
+			got = append(got, bhqName(t, c, row["name"]))
 		}
 		for _, d := range diffJSON("asreproastable", any(got), want["asreproastable"]) {
 			t.Error(d)
 		}
 	})
+	// The golden cases have deleted users with dontreqpreauth, which bhq
+	// does not list.
+	if deleted != wantDeletedASREP {
+		t.Errorf("Build lists %d deleted users for the golden cases, want %d", deleted, wantDeletedASREP)
+	}
 }
+
+// wantDeletedASREP is the number of deleted users with dontreqpreauth in the
+// golden cases.
+const wantDeletedASREP = 4
 
 func TestBuildKerberoastable(t *testing.T) {
 	tests := []struct {
@@ -126,7 +166,7 @@ func TestBuildKerberoastable(t *testing.T) {
 		// Only a true hasspn counts, and the order is the order of Objects.
 		{"hasspn", []collection.Object{
 			user("1101", `"Properties": {"samaccountname": "svc_sql", "hasspn": true, `+
-				`"serviceprincipalnames": ["MSSQLSvc/db.test.local:1433"], "admincount": true, "enabled": true, "pwdlastset": 1700000000}`),
+				`"serviceprincipalnames": ["MSSQLSvc/db.test.local:1433"], "admincount": true, "enabled": true, "pwdlastset": 1700000000, "deleted": false}`),
 			user("1102", `"Properties": {"samaccountname": "alice", "hasspn": false, "serviceprincipalnames": ["HTTP/web.test.local"]}`),
 			user("1103", `"Properties": {"samaccountname": "bob", "serviceprincipalnames": ["HTTP/web.test.local"]}`),
 			user("1104", `"Properties": {"samaccountname": "carol", "hasspn": null}`),
@@ -134,20 +174,20 @@ func TestBuildKerberoastable(t *testing.T) {
 			// Member names are case-sensitive, so this is another member.
 			user("1106", `"Properties": {"samaccountname": "dave", "HasSPN": true}`),
 			user("1100", `"Properties": {"samaccountname": "svc_web", "hasspn": true, `+
-				`"serviceprincipalnames": ["HTTP/web.test.local", "HTTP/web"], "admincount": false, "enabled": false, "pwdlastset": 0}`),
+				`"serviceprincipalnames": ["HTTP/web.test.local", "HTTP/web"], "admincount": false, "enabled": false, "pwdlastset": 0, "deleted": false}`),
 		}, `[
-			{"name": "svc_sql", "spns": ["MSSQLSvc/db.test.local:1433"], "admincount": true, "enabled": true, "pwdlastset": 1700000000},
-			{"name": "svc_web", "spns": ["HTTP/web.test.local", "HTTP/web"], "admincount": false, "enabled": false, "pwdlastset": 0}
+			{"name": "svc_sql", "spns": ["MSSQLSvc/db.test.local:1433"], "admincount": true, "enabled": true, "pwdlastset": 1700000000, "deleted": false},
+			{"name": "svc_web", "spns": ["HTTP/web.test.local", "HTTP/web"], "admincount": false, "enabled": false, "pwdlastset": 0, "deleted": false}
 		]`},
 		// A member that is absent or null gives no SPNs, admincount false,
 		// and enabled and pwdlastset null: the collection does not tell them.
 		{"absent members", []collection.Object{
 			user("1101", `"Properties": {"samaccountname": "svc_a", "hasspn": true}`),
 			user("1102", `"Properties": {"samaccountname": "svc_b", "hasspn": true, `+
-				`"serviceprincipalnames": null, "admincount": null, "enabled": null, "pwdlastset": null}`),
+				`"serviceprincipalnames": null, "admincount": null, "enabled": null, "pwdlastset": null, "deleted": false}`),
 		}, `[
-			{"name": "svc_a", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
-			{"name": "svc_b", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null}
+			{"name": "svc_a", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false},
+			{"name": "svc_b", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false}
 		]`},
 		// krbtgt has an SPN, but AD sets its password, so it is not a
 		// finding. The samaccountname is compared without letter case.
@@ -156,7 +196,7 @@ func TestBuildKerberoastable(t *testing.T) {
 				`"serviceprincipalnames": ["kadmin/changepw"]}`),
 			account("users", "S-1-5-21-2-2-2-502", `"Properties": {"name": "KRBTGT@CHILD.TEST.LOCAL", "samaccountname": "KRBTGT", "hasspn": true}`),
 			user("1101", `"Properties": {"samaccountname": "svc_sql", "hasspn": true}`),
-		}, `[{"name": "svc_sql", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null}]`},
+		}, `[{"name": "svc_sql", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false}]`},
 		// AD sets the password of a managed service account, such as a gMSA,
 		// to a random value, so it is not a finding. Such an account has a
 		// samaccountname that ends with $ and the bit 0x1000
@@ -170,15 +210,25 @@ func TestBuildKerberoastable(t *testing.T) {
 			user("1103", `"Properties": {"samaccountname": "svc_sql", "hasspn": true, "useraccountcontrol": 4096}`),
 			user("1104", `"Properties": {"samaccountname": "svc$web", "hasspn": true, "useraccountcontrol": 4096}`),
 		}, `[
-			{"name": "svc$", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
-			{"name": "old$", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
-			{"name": "svc_sql", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
-			{"name": "svc$web", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null}
+			{"name": "svc$", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false},
+			{"name": "old$", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false},
+			{"name": "svc_sql", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false},
+			{"name": "svc$web", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false}
 		]`},
+		// A deleted user is listed, because its SPN applies again if someone
+		// restores it. A deleted krbtgt or managed service account is not
+		// listed.
 		{"deleted user", []collection.Object{
 			user("1101", `"IsDeleted": true, "Properties": {"samaccountname": "svc_old", "hasspn": true}`),
 			user("1102", `"IsDeleted": false, "Properties": {"samaccountname": "svc_sql", "hasspn": true}`),
-		}, `[{"name": "svc_sql", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null}]`},
+			user("1103", `"IsDeleted": null, "Properties": {"samaccountname": "svc_web", "hasspn": true}`),
+			user("502", `"IsDeleted": true, "Properties": {"samaccountname": "krbtgt", "hasspn": true}`),
+			user("4101", `"IsDeleted": true, "Properties": {"samaccountname": "adfs_gmsa$", "hasspn": true, "useraccountcontrol": 4096}`),
+		}, `[
+			{"name": "svc_old", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": true},
+			{"name": "svc_sql", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false},
+			{"name": "svc_web", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false}
+		]`},
 		// The name is the one that includes the domain, as in asreproastable.
 		{"name", []collection.Object{
 			user("1101", `"Properties": {"name": "SVC_SQL@TEST.LOCAL", "samaccountname": "svc_sql", "hasspn": true}`),
@@ -186,10 +236,10 @@ func TestBuildKerberoastable(t *testing.T) {
 			user("1102", `"Properties": {"name": "", "samaccountname": "svc_web", "hasspn": true}`),
 			user("1103", `"Properties": {"hasspn": true}`),
 		}, `[
-			{"name": "SVC_SQL@TEST.LOCAL", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
-			{"name": "SVC_SQL@CHILD.TEST.LOCAL", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
-			{"name": "svc_web", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null},
-			{"name": "S-1-5-21-1-1-1-1103", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null}
+			{"name": "SVC_SQL@TEST.LOCAL", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false},
+			{"name": "SVC_SQL@CHILD.TEST.LOCAL", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false},
+			{"name": "svc_web", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false},
+			{"name": "S-1-5-21-1-1-1-1103", "spns": [], "admincount": false, "enabled": null, "pwdlastset": null, "deleted": false}
 		]`},
 		// Only users count.
 		{"other types", []collection.Object{
@@ -210,7 +260,7 @@ func TestBuildKerberoastable(t *testing.T) {
 // TestBuildKerberoastableMatchesOracle compares the kerberoastable member of
 // each golden report.json with Build, with the names that bhq writes. bhq
 // lists the managed service account adfs_gmsa$ of two cases, and houndbrief
-// does not.
+// does not. bhq does not list deleted users.
 func TestBuildKerberoastableMatchesOracle(t *testing.T) {
 	managed := 0
 	defer func() {
@@ -227,16 +277,11 @@ func TestBuildKerberoastableMatchesOracle(t *testing.T) {
 			managed++
 			return true
 		})
-		got, ok := section(t, report.Build(c), "kerberoastable").([]any)
-		if !ok {
-			t.Fatal("kerberoastable is not an array")
-		}
-		for i, row := range got {
-			row, ok := row.(map[string]any)
-			if !ok {
-				t.Fatalf("kerberoastable[%d] is not an object", i)
-			}
+		live, _ := liveAccounts(t, c, "kerberoastable")
+		got := []any{}
+		for _, row := range live {
 			row["name"] = bhqName(t, c, row["name"])
+			got = append(got, row)
 		}
 		for _, d := range diffJSON("kerberoastable", any(got), any(wantRows)) {
 			t.Error(d)
