@@ -1,11 +1,16 @@
 package report_test
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/soloclz/houndbrief/internal/collection"
+	"github.com/soloclz/houndbrief/internal/graph"
 	"github.com/soloclz/houndbrief/internal/report"
 )
 
@@ -38,6 +43,12 @@ func named(rid, name, more string) collection.Object {
 		members += ", " + more
 	}
 	return user(rid, members)
+}
+
+// testDomainObject returns the domain object of testDomain. members holds
+// more members of the entry.
+func testDomainObject(members string) collection.Object {
+	return account("domains", testDomain, `"Properties": {"name": "TEST.LOCAL"}, `+members)
 }
 
 func TestBuildReachers(t *testing.T) {
@@ -263,6 +274,76 @@ func TestBuildReachers(t *testing.T) {
 			named("1101", "ALICE@TEST.LOCAL", `"PrimaryGroupSID": "S-1-5-21-9-9-9-1601"`),
 		}, `[{"name": "S-1-5-21-9-9-9-1601", "deleted": false, "member": false,
 			"path": [{"relationship": "GenericAll", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}]`},
+		// A principal of the dcsync member of the report is a target. Carol
+		// holds DCSync, and the group SYNC holds the two replication rights.
+		// Carol is also a member of SYNC, and a target has no row.
+		{"dcsync principal", []collection.Object{
+			testDomainObject(aces(carol, "DCSync", it, "GetChanges", it, "GetChangesAll")),
+			group("1601", "SYNC@TEST.LOCAL", bob, carol),
+			named("1101", "ALICE@TEST.LOCAL", ""),
+			named("1102", "BOB@TEST.LOCAL", ""),
+			named("1103", "CAROL@TEST.LOCAL", aces(alice, "ForceChangePassword")),
+		}, `[
+			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationship": "ForceChangePassword", "to": "CAROL@TEST.LOCAL", "deleted": false}]},
+			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": true,
+				"path": [{"relationship": "MemberOf", "to": "SYNC@TEST.LOCAL", "deleted": false}]}
+		]`},
+		// A principal that is in dcsync for a right that controls the domain
+		// is a target too. A deleted principal of dcsync is a target.
+		{"dcsync principal with a control right", []collection.Object{
+			testDomainObject(aces(carol, "WriteDacl", dave, "GenericAll")),
+			named("1101", "ALICE@TEST.LOCAL", ""),
+			named("1102", "BOB@TEST.LOCAL", ""),
+			named("1103", "CAROL@TEST.LOCAL", aces(alice, "GenericWrite")),
+			named("1104", "DAVE@TEST.LOCAL", `"IsDeleted": true, `+aces(bob, "GenericAll")),
+		}, `[
+			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationship": "GenericWrite", "to": "CAROL@TEST.LOCAL", "deleted": false}]},
+			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationship": "GenericAll", "to": "DAVE@TEST.LOCAL", "deleted": true}]}
+		]`},
+		// These are not targets: a principal that dcsync does not list
+		// because it holds the rights by default (the group 516), a
+		// principal that holds only one of the two replication rights, a
+		// principal of dcsync that the collection does not have, and an
+		// object that has the name of a principal of dcsync but is not it.
+		{"not a dcsync principal", []collection.Object{
+			testDomainObject(aces(testDomain+"-516", "DCSync", carol, "GetChanges", "S-1-5-21-9-9-9-1601", "DCSync", it, "DCSync")),
+			group("516", "DOMAIN CONTROLLERS@TEST.LOCAL", alice),
+			group("1601", "SYNC@TEST.LOCAL"),
+			controlled(account("ous", "OU-SYNC", `"Properties": {"name": "SYNC@TEST.LOCAL"}`), alice, "GenericAll"),
+			named("1101", "ALICE@TEST.LOCAL", `"PrimaryGroupSID": "S-1-5-21-9-9-9-1601"`),
+			named("1103", "CAROL@TEST.LOCAL", aces(alice, "GenericAll")),
+		}, `[]`},
+		// A group is a target if its name before "@" is DNSADMINS. The case
+		// of the letters does not matter.
+		{"dnsadmins", []collection.Object{
+			group("1601", "DNSADMINS@TEST.LOCAL", alice),
+			account("groups", "S-1-5-21-2-2-2-1601", `"Properties": {"name": "DnsAdmins@other.local"}, "Members": [{"ObjectIdentifier": "`+bob+`"}]`),
+			group("1602", "DNSADMINS", carol),
+			named("1101", "ALICE@TEST.LOCAL", ""),
+			named("1102", "BOB@TEST.LOCAL", ""),
+			named("1103", "CAROL@TEST.LOCAL", ""),
+		}, `[
+			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": true,
+				"path": [{"relationship": "MemberOf", "to": "DNSADMINS@TEST.LOCAL", "deleted": false}]},
+			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": true,
+				"path": [{"relationship": "MemberOf", "to": "DnsAdmins@other.local", "deleted": false}]},
+			{"name": "CAROL@TEST.LOCAL", "deleted": false, "member": true,
+				"path": [{"relationship": "MemberOf", "to": "DNSADMINS", "deleted": false}]}
+		]`},
+		// These are not targets: a group whose name only starts with or
+		// ends with DNSADMINS, and an object with the name that is not a
+		// group.
+		{"not dnsadmins", []collection.Object{
+			group("1601", "DNSADMINS2@TEST.LOCAL", alice),
+			group("1602", "OLD DNSADMINS@TEST.LOCAL", alice),
+			group("1603", "X@DNSADMINS", alice),
+			named("1105", "DNSADMINS@TEST.LOCAL", aces(alice, "GenericAll")),
+			computer("2001", `"Properties": {"name": "DNSADMINS@TEST.LOCAL"}, `+aces(alice, "GenericAll")),
+			named("1101", "ALICE@TEST.LOCAL", ""),
+		}, `[]`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -272,4 +353,99 @@ func TestBuildReachers(t *testing.T) {
 			}
 		})
 	}
+}
+
+// reachersDiffer holds the golden cases in which bhq and houndbrief do not
+// have the same reachers, and the cause.
+var reachersDiffer = map[string]string{
+	// Eve has ReadLAPSPassword on a computer that is a target.
+	"laps_read_does_not_become_computer_identity": "bhq does not use ReadLAPSPassword, AddAllowedToAct and WriteAllowedToAct as steps",
+	// The primary group of Bob holds the replication rights. Bob is a
+	// member of Domain Admins.
+	"primary_group_replication_grants_are_not_lost_or_duplicated": "a member of a group that can DCSync is a target of bhq",
+}
+
+// TestBuildReachersMatchesOracle compares the reachers member of each golden
+// report.json with Build, except for the cases in reachersDiffer. bhq has no
+// row for a deleted principal or for a principal that the collection does not
+// have, and its paths do not go through deleted objects, so those rows of
+// houndbrief are not compared. The order of the rows is not compared: bhq
+// puts rows in the order of the short names.
+func TestBuildReachersMatchesOracle(t *testing.T) {
+	for name := range reachersDiffer {
+		if _, err := os.Stat(filepath.Join("../../testdata", name, "want/report.json")); err != nil {
+			t.Errorf("reachersDiffer has %s, which is not a golden report.json case: %v", name, err)
+		}
+	}
+	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
+		if _, name, _ := strings.Cut(t.Name(), "/"); reachersDiffer[name] != "" {
+			return
+		}
+		g := graph.New(c)
+		// short holds the short names of the objects that have a qualified
+		// name. bhq writes the short name of an object.
+		short := map[string][]string{}
+		for _, o := range c.Objects {
+			qualified := g.QualifiedName(o.ObjectIdentifier)
+			if name := g.Name(o.ObjectIdentifier); !slices.Contains(short[qualified], name) {
+				short[qualified] = append(short[qualified], name)
+			}
+		}
+
+		// A row of bhq has the id of the principal. Its path has the name
+		// of each object, and the relationship from that object to the next.
+		var wantRows []any
+		for _, row := range want["reachers"].([]any) {
+			row := row.(map[string]any)
+			nodes := row["path"].([]any)
+			steps := []any{}
+			for i, node := range nodes[:len(nodes)-1] {
+				steps = append(steps, map[string]any{
+					"relationship": node.(map[string]any)["via"],
+					"to":           nodes[i+1].(map[string]any)["name"],
+				})
+			}
+			wantRows = append(wantRows, map[string]any{"name": g.QualifiedName(row["id"].(string)), "path": steps})
+		}
+
+		var gotRows []any
+	rows:
+		for _, row := range section(t, report.Build(c), "reachers").([]any) {
+			row := row.(map[string]any)
+			if _, ok := short[row["name"].(string)]; !ok || row["deleted"] == true {
+				continue
+			}
+			steps := []any{}
+			for _, step := range row["path"].([]any) {
+				step := step.(map[string]any)
+				if step["deleted"] == true {
+					continue rows
+				}
+				names := short[step["to"].(string)]
+				if len(names) != 1 {
+					t.Fatalf("%s is the qualified name of objects with %d short names, want 1", format(step["to"]), len(names))
+				}
+				steps = append(steps, map[string]any{"relationship": step["relationship"], "to": names[0]})
+			}
+			gotRows = append(gotRows, map[string]any{"name": row["name"], "path": steps})
+		}
+
+		key := func(row any) string {
+			fields := []string{row.(map[string]any)["name"].(string)}
+			for _, step := range row.(map[string]any)["path"].([]any) {
+				step := step.(map[string]any)
+				fields = append(fields, step["relationship"].(string), step["to"].(string))
+			}
+			return strings.Join(fields, "\x00")
+		}
+		order := func(a, b any) int { return cmp.Compare(key(a), key(b)) }
+		slices.SortFunc(gotRows, order)
+		slices.SortFunc(wantRows, order)
+		if len(gotRows) != len(wantRows) {
+			t.Fatalf("reachers has %d rows that bhq can have, want %d\n got %s\nwant %s", len(gotRows), len(wantRows), format(gotRows), format(wantRows))
+		}
+		for _, d := range diffJSON("reachers", any(gotRows), any(wantRows)) {
+			t.Error(d)
+		}
+	})
 }

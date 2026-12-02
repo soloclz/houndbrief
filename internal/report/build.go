@@ -230,6 +230,11 @@ type Delegation struct {
 	RBCD []RBCD `json:"rbcd"`
 }
 
+type dcsyncHolder struct {
+	ID     string
+	Rights []string
+}
+
 // A DCSyncGrant is one principal that can DCSync one domain, or can give
 // itself the rights to do so: the Aces of the domain give it the right
 // DCSync, the two rights GetChanges and GetChangesAll, or one of
@@ -644,65 +649,16 @@ func buildTrusts(c collection.Collection, g *graph.Graph) []Trust {
 func buildDCSync(c collection.Collection, g *graph.Graph) []DCSyncGrant {
 	var dcsync []DCSyncGrant
 	for _, o := range c.Objects {
-		if o.Type != "domains" {
-			continue
-		}
-
-		var obj struct {
-			Aces []struct {
-				PrincipalSID string
-				RightName    string
-			}
-		}
-
-		if err := json.Unmarshal(o.Raw, &obj); err != nil {
-			panic(fmt.Errorf("%s: %w", o.Path, err))
-		}
-
-		var principals []string
-		pToRights := make(map[string]map[string]bool)
-		for _, ace := range obj.Aces {
-			if ace.PrincipalSID == "" {
-				continue
-			}
-
-			if pToRights[ace.PrincipalSID] == nil {
-				principals = append(principals, ace.PrincipalSID)
-				pToRights[ace.PrincipalSID] = make(map[string]bool)
-			}
-
-			pToRights[ace.PrincipalSID][ace.RightName] = true
-		}
-
-		for _, p := range principals {
-			if isDefaultDCSyncHolder(p) {
-				continue
-			}
-
-			var rights []string
-
-			for _, right := range dcsyncRights {
-				if pToRights[p][right] {
-					rights = append(rights, right)
-				}
-			}
-
-			canDCSync := slices.Contains(rights, "DCSync") || (slices.Contains(rights, "GetChanges") && slices.Contains(rights, "GetChangesAll"))
-			canControlDomain := slices.ContainsFunc(dcsyncRights[3:], func(right string) bool {
-				return pToRights[p][right]
-			})
-
-			if !canDCSync && !canControlDomain {
-				continue
-			}
-
-			dcsync = append(dcsync, DCSyncGrant{
+		ps := dcsyncPrincipals(g, o)
+		grants := mapFunc(ps, func(p dcsyncHolder) DCSyncGrant {
+			return DCSyncGrant{
 				Domain:    g.QualifiedName(o.ObjectIdentifier),
-				Principal: g.QualifiedName(p),
-				Rights:    rights,
-				Deleted:   g.Deleted(p),
-			})
-		}
+				Principal: g.QualifiedName(p.ID),
+				Rights:    p.Rights,
+				Deleted:   g.Deleted(p.ID),
+			}
+		})
+		dcsync = append(dcsync, grants...)
 	}
 
 	return dcsync
@@ -712,12 +668,27 @@ func buildReachers(c collection.Collection, g *graph.Graph) []Reacher {
 	reachers := []Reacher{}
 	var targets []string
 	isTarget := make(map[string]bool)
-	for _, o := range c.Objects {
-		if (o.Type != "users" && o.Type != "groups") || !isHighValueRID(o.ObjectIdentifier) {
-			continue
+	add := func(sid string) {
+		if !isTarget[sid] {
+			targets = append(targets, sid)
+			isTarget[sid] = true
 		}
-		targets = append(targets, o.ObjectIdentifier)
-		isTarget[o.ObjectIdentifier] = true
+	}
+	for _, o := range c.Objects {
+		ps := dcsyncPrincipals(g, o)
+		for _, p := range ps {
+			if _, ok := g.Object(p.ID); ok {
+				add(p.ID)
+			}
+		}
+
+		if o.Type == "groups" && isDNSAdmin(g, o.ObjectIdentifier) {
+			add(o.ObjectIdentifier)
+		}
+
+		if (o.Type == "users" || o.Type == "groups") && isHighValueRID(o.ObjectIdentifier) {
+			add(o.ObjectIdentifier)
+		}
 	}
 
 	edgeMapWithoutDeleted, found1 := search(g, targets, isTarget, true)
@@ -833,4 +804,72 @@ func isHighValueRID(sid string) bool {
 	return slices.ContainsFunc(highValueRIDSuffix, func(s string) bool {
 		return strings.HasSuffix(sid, s)
 	})
+}
+
+func isDNSAdmin(g *graph.Graph, sid string) bool {
+	name := g.QualifiedName(sid)
+	before, _, _ := strings.Cut(name, "@")
+	return strings.EqualFold(before, "DNSADMINS")
+}
+
+func dcsyncPrincipals(g *graph.Graph, o collection.Object) []dcsyncHolder {
+	var ps []dcsyncHolder
+	if o.Type != "domains" {
+		return ps
+	}
+
+	var obj struct {
+		Aces []struct {
+			PrincipalSID string
+			RightName    string
+		}
+	}
+
+	if err := json.Unmarshal(o.Raw, &obj); err != nil {
+		panic(fmt.Errorf("%s: %w", o.Path, err))
+	}
+
+	var principals []string
+	pToRights := make(map[string]map[string]bool)
+	for _, ace := range obj.Aces {
+		if ace.PrincipalSID == "" {
+			continue
+		}
+
+		if pToRights[ace.PrincipalSID] == nil {
+			principals = append(principals, ace.PrincipalSID)
+			pToRights[ace.PrincipalSID] = make(map[string]bool)
+		}
+
+		pToRights[ace.PrincipalSID][ace.RightName] = true
+	}
+
+	for _, p := range principals {
+		if isDefaultDCSyncHolder(p) {
+			continue
+		}
+
+		var rights []string
+
+		for _, right := range dcsyncRights {
+			if pToRights[p][right] {
+				rights = append(rights, right)
+			}
+		}
+
+		canDCSync := slices.Contains(rights, "DCSync") || (slices.Contains(rights, "GetChanges") && slices.Contains(rights, "GetChangesAll"))
+		canControlDomain := slices.ContainsFunc(dcsyncRights[3:], func(right string) bool {
+			return pToRights[p][right]
+		})
+
+		if !canDCSync && !canControlDomain {
+			continue
+		}
+
+		ps = append(ps, dcsyncHolder{
+			ID:     p,
+			Rights: rights,
+		})
+	}
+	return ps
 }
