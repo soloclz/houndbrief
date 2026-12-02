@@ -57,14 +57,17 @@ func TestBuildWarnings(t *testing.T) {
 			"computers collection is missing or empty; delegation, domain controller, session and user-rights results are incomplete"
 		]`},
 		// The placeholders are not in Objects, so the groups are missing.
+		// The placeholders have no warning, because every RustHound-CE
+		// collection has them and the reader has nothing to do.
 		{"only placeholder groups", collection.Collection{
 			Objects:      []collection.Object{users, domains, computers},
 			Placeholders: []collection.Object{placeholder("EXAMPLE.TEST-S-1-5-32-544")},
 		}, `[
-			"RustHound builtin placeholders normalized (1): EXAMPLE.TEST-S-1-5-32-544; kept populated records and ignored matching empty defaults; original files and metadata counts unchanged",
 			"groups collection is missing or empty; membership paths are incomplete"
 		]`},
-		// Only a domain whose Trusts has an element has trusts.
+		// The trusts and the number of domains have no warning. The trusts
+		// section lists the trusts, and RustHound-CE writes a domain entry
+		// for the other domain of each trust.
 		{"no trusts", collection.Collection{
 			Objects: []collection.Object{
 				withRaw(users, `{"ObjectIdentifier": "S-1-5-21-1-1-1-1101", "Trusts": [{}]}`),
@@ -74,23 +77,16 @@ func TestBuildWarnings(t *testing.T) {
 				withRaw(object("domains", "S-1-5-21-2-2-2"), `{"ObjectIdentifier": "S-1-5-21-2-2-2", "Trusts": null}`),
 				object("domains", "S-1-5-21-3-3-3"),
 			},
-		}, `[
-			"3 domains loaded, but trust traversal is not modeled"
-		]`},
-		// Load does not check the other members of a trust, so a number that
-		// no Go number type holds is valid here.
+		}, `[]`},
 		{"trusts", collection.Collection{
 			Objects: []collection.Object{
 				users,
 				groups,
 				computers,
-				withRaw(domains, `{"ObjectIdentifier": "S-1-5-21-1-1-1", "Trusts": [{"TargetDomainSid": "S-1-5-21-2-2-2", "Other": 1e400}]}`),
+				withRaw(domains, `{"ObjectIdentifier": "S-1-5-21-1-1-1", "Trusts": [{"TargetDomainSid": "S-1-5-21-2-2-2"}]}`),
 				withRaw(object("domains", "S-1-5-21-2-2-2"), `{"ObjectIdentifier": "S-1-5-21-2-2-2", "Trusts": [{}]}`),
 			},
-		}, `[
-			"2 domains loaded, but trust traversal is not modeled",
-			"Trusts are present in domain objects but trust traversal is not analyzed"
-		]`},
+		}, `[]`},
 		{"each warning", collection.Collection{
 			Files: []collection.ParsedFile{
 				version("a_users.json", 99),
@@ -115,13 +111,10 @@ func TestBuildWarnings(t *testing.T) {
 				placeholder("EXAMPLE.TEST-S-1-5-32-544"),
 			},
 		}, `[
-			"RustHound builtin placeholders normalized (2): EXAMPLE.TEST-S-1-5-32-544, EXAMPLE.TEST-S-1-5-32-555; kept populated records and ignored matching empty defaults; original files and metadata counts unchanged",
 			"JSON files not analyzed: a.json, b/c.json",
 			"unverified JSON schema versions: 0, 3, 99; loading known fields does not establish compatibility",
 			"users collection is missing or empty; roast and user-path results are incomplete",
-			"computers collection is missing or empty; delegation, domain controller, session and user-rights results are incomplete",
-			"3 domains loaded, but trust traversal is not modeled",
-			"Trusts are present in domain objects but trust traversal is not analyzed"
+			"computers collection is missing or empty; delegation, domain controller, session and user-rights results are incomplete"
 		]`},
 	}
 	for _, tt := range tests {
@@ -153,6 +146,12 @@ var skippedWarnings = []*regexp.Regexp{
 	regexp.MustCompile(` reported FailureReason with Collected=false: `),
 	// houndbrief does not handle RustHound-CE versions before v2.5.20.
 	regexp.MustCompile(`^RustHound-CE v2\.5\.12 writes meta\.methods=0 `),
+	// Every RustHound-CE collection has placeholders, and the reader has
+	// nothing to do.
+	regexp.MustCompile(`^RustHound builtin placeholders normalized `),
+	// The trusts section lists the trusts.
+	regexp.MustCompile(`^Trusts are present in domain objects `),
+	regexp.MustCompile(`^\d+ domains loaded, but trust traversal is not modeled`),
 	// M7.
 	regexp.MustCompile(`^\d+ field paths have no dedicated query outlet; `),
 }
@@ -168,8 +167,6 @@ var rewrittenWarnings = []struct {
 	// houndbrief does not assess local or remote access.
 	{regexp.MustCompile(`^computers collection is missing or empty; local/remote access cannot be assessed$`),
 		"computers collection is missing or empty; delegation, domain controller, session and user-rights results are incomplete"},
-	// houndbrief has no command that takes a principal.
-	{regexp.MustCompile(`^(\d+ domains loaded, but trust traversal is not modeled); use a SID or qualified name for ambiguous principals$`), "$1"},
 }
 
 // houndbriefWarnings returns the warnings of bhq as houndbrief writes them.

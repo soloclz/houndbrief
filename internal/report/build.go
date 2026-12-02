@@ -342,7 +342,6 @@ func buildCollectionAndWarnings(c collection.Collection) (Collection, []string) 
 	col.Metadata = make(map[string]collection.Meta)
 	col.Files = make(map[collection.Type]int)
 	domains := 0
-	hasDomainTrusts := false
 	for _, o := range c.Objects {
 		switch o.Type {
 		case "users":
@@ -353,14 +352,6 @@ func buildCollectionAndWarnings(c collection.Collection) (Collection, []string) 
 			col.Computers++
 		case "domains":
 			domains++
-			var d struct{ Trusts []struct{} }
-
-			if err := json.Unmarshal(o.Raw, &d); err != nil {
-				panic(fmt.Errorf("%s: %w", o.Path, err))
-			}
-			if len(d.Trusts) > 0 {
-				hasDomainTrusts = true
-			}
 		}
 	}
 
@@ -379,15 +370,6 @@ func buildCollectionAndWarnings(c collection.Collection) (Collection, []string) 
 	col.Unhandled = c.Unhandled
 
 	var warnings []string
-	if len(c.Placeholders) > 0 {
-		oids := mapFunc(c.Placeholders, func(o collection.Object) string {
-			return o.ObjectIdentifier
-		})
-
-		slices.Sort(oids)
-		w := fmt.Sprintf("RustHound builtin placeholders normalized (%d): %s; kept populated records and ignored matching empty defaults; original files and metadata counts unchanged", len(c.Placeholders), strings.Join(oids, ", "))
-		warnings = append(warnings, w)
-	}
 
 	if len(c.Unhandled) > 0 {
 		w := fmt.Sprintf("JSON files not analyzed: %s", strings.Join(c.Unhandled, ", "))
@@ -421,14 +403,6 @@ func buildCollectionAndWarnings(c collection.Collection) (Collection, []string) 
 		warnings = append(warnings, "computers collection is missing or empty; delegation, domain controller, session and user-rights results are incomplete")
 	}
 
-	if domains > 1 {
-		w := fmt.Sprintf("%d domains loaded, but trust traversal is not modeled", domains)
-		warnings = append(warnings, w)
-	}
-
-	if hasDomainTrusts {
-		warnings = append(warnings, "Trusts are present in domain objects but trust traversal is not analyzed")
-	}
 	return col, warnings
 }
 
