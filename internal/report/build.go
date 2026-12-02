@@ -296,9 +296,11 @@ type Report struct {
 	// 0x1000 (WORKSTATION_TRUST_ACCOUNT) in its useraccountcontrol property.
 	Kerberoastable []KerberoastableUser `json:"kerberoastable"`
 
-	// PropertyClues holds the objects, of each type, that have a clue in
-	// their properties. Deleted objects are included. The order is by
-	// type, then by name, then by id.
+	// PropertyClues holds the users and computers that have a clue in their
+	// properties and a RID of 1000 or more. An account with a smaller RID
+	// is one that AD makes, such as Administrator and Guest. Deleted
+	// accounts are included. The order is by type, then by name, then by
+	// id.
 	PropertyClues []PropertyClue `json:"property_clues"`
 
 	// Delegation holds the delegation settings that an attacker can use.
@@ -506,6 +508,11 @@ func buildKerberoastable(c collection.Collection, g *graph.Graph) []Kerberoastab
 func buildPropertyClues(c collection.Collection, g *graph.Graph) []PropertyClue {
 	var result []PropertyClue
 	for _, o := range c.Objects {
+		r, ok := rid(o.ObjectIdentifier)
+		if o.Type != "users" && o.Type != "computers" || (!ok || r < 1000) {
+			continue
+		}
+
 		var obj struct {
 			Properties clueProperties
 		}
@@ -714,4 +721,19 @@ func mapFunc[T any, U any](slice []T, fn func(T) U) []U {
 		result[i] = fn(v)
 	}
 	return result
+}
+
+// rid returns the RID of sid, the decimal number after its last "-". The
+// result is false if sid has no "-" or does not end with a number.
+func rid(sid string) (int, bool) {
+	parts := strings.Split(sid, "-")
+	if len(parts) < 2 {
+		return 0, false
+	}
+	last := parts[len(parts)-1]
+	r, err := strconv.Atoi(last)
+	if err != nil {
+		return 0, false
+	}
+	return r, true
 }

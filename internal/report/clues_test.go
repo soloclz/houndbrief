@@ -2,6 +2,8 @@ package report_test
 
 import (
 	"encoding/json/v2"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/soloclz/houndbrief/internal/collection"
@@ -60,22 +62,46 @@ func TestBuildPropertyClues(t *testing.T) {
 			{"id": "S-1-5-21-1-1-1-1103", "name": "c", "type": "users", "description": "x"},
 			{"id": "S-1-5-21-1-1-1-1104", "name": "d", "type": "users", "description": "x"}
 		]`},
-		// Objects of each type are listed, and so are deleted objects. The
-		// order is by type, then by name, then by id.
-		{"types and order", []collection.Object{
+		// Only users and computers are listed, because the clues are about
+		// accounts. The descriptions of the other types are the default text
+		// of AD in a real collection.
+		{"only users and computers", []collection.Object{
+			user("1101", `"Properties": {"samaccountname": "alice", "description": "u"}`),
+			account("computers", testDomain+"-1300", `"Properties": {"name": "WS01.TEST.LOCAL", "description": "c"}`),
+			account("groups", testDomain+"-1200", `"Properties": {"name": "IT@TEST.LOCAL", "description": "g"}`),
+			account("ous", "OU-GUID", `"Properties": {"name": "SERVERS@TEST.LOCAL", "description": "o"}`),
+			account("gpos", "GPO-GUID", `"Properties": {"name": "LOGON@TEST.LOCAL", "description": "p"}`),
+			account("containers", "CONTAINER-GUID", `"Properties": {"name": "USERS@TEST.LOCAL", "description": "n"}`),
+			account("domains", testDomain, `"Properties": {"name": "TEST.LOCAL", "description": "d"}`),
+		}, `[
+			{"id": "S-1-5-21-1-1-1-1300", "name": "WS01.TEST.LOCAL", "type": "computers", "description": "c"},
+			{"id": "S-1-5-21-1-1-1-1101", "name": "alice", "type": "users", "description": "u"}
+		]`},
+		// The RID is the decimal number after the last "-" of the id. An
+		// account with a RID less than 1000 is one that AD makes, such as
+		// Administrator (500) and Guest (501), and is not listed. An id that
+		// does not end with a number has no RID.
+		{"RID of 1000 or more", []collection.Object{
+			user("500", `"Properties": {"samaccountname": "Administrator", "description": "Built-in account"}`),
+			user("501", `"Properties": {"samaccountname": "Guest", "passwordnotreqd": true}`),
+			user("999", `"Properties": {"samaccountname": "low", "description": "x"}`),
+			user("1000", `"Properties": {"samaccountname": "first", "description": "x"}`),
+			account("users", "TEST.LOCAL-S-1-5-20", `"Properties": {"name": "NETWORK SERVICE@TEST.LOCAL", "description": "x"}`),
+			account("users", "S-1-5-21-1-1-1-", `"Properties": {"samaccountname": "empty", "description": "x"}`),
+			account("users", "S-1-5-21-1-1-1-1101x", `"Properties": {"samaccountname": "suffix", "description": "x"}`),
+			account("users", "1102", `"Properties": {"samaccountname": "bare", "description": "x"}`),
+			account("computers", testDomain+"-998", `"Properties": {"name": "OLD.TEST.LOCAL", "description": "x"}`),
+		}, `[{"id": "S-1-5-21-1-1-1-1000", "name": "first", "type": "users", "description": "x"}]`},
+		// Deleted accounts are listed. The order is by type, then by name,
+		// then by id.
+		{"order", []collection.Object{
 			user("1102", `"Properties": {"name": "BOB@TEST.LOCAL", "samaccountname": "aaa", "description": "u2"}`),
 			user("1101", `"Properties": {"name": "ALICE@TEST.LOCAL", "samaccountname": "zzz", "description": "u1"}`),
 			account("users", "S-1-5-21-1-1-1-1100", `"Properties": {"name": "BOB@TEST.LOCAL", "description": "u0"}`),
 			user("1103", `"IsDeleted": true, "Properties": {"name": "CAROL@TEST.LOCAL", "description": "u3"}`),
-			account("ous", "OU-GUID", `"Properties": {"name": "SERVERS@TEST.LOCAL", "description": "o"}`),
-			account("groups", testDomain+"-1200", `"Properties": {"name": "IT@TEST.LOCAL", "description": "g"}`),
 			account("computers", testDomain+"-1300", `"Properties": {"name": "WS01.TEST.LOCAL", "description": "c"}`),
-			account("gpos", "GPO-GUID", `"Properties": {"name": "LOGON@TEST.LOCAL", "description": "p"}`),
 		}, `[
 			{"id": "S-1-5-21-1-1-1-1300", "name": "WS01.TEST.LOCAL", "type": "computers", "description": "c"},
-			{"id": "GPO-GUID", "name": "LOGON@TEST.LOCAL", "type": "gpos", "description": "p"},
-			{"id": "S-1-5-21-1-1-1-1200", "name": "IT@TEST.LOCAL", "type": "groups", "description": "g"},
-			{"id": "OU-GUID", "name": "SERVERS@TEST.LOCAL", "type": "ous", "description": "o"},
 			{"id": "S-1-5-21-1-1-1-1101", "name": "ALICE@TEST.LOCAL", "type": "users", "description": "u1"},
 			{"id": "S-1-5-21-1-1-1-1100", "name": "BOB@TEST.LOCAL", "type": "users", "description": "u0"},
 			{"id": "S-1-5-21-1-1-1-1102", "name": "BOB@TEST.LOCAL", "type": "users", "description": "u2"},
@@ -111,8 +137,9 @@ var clueTypes = map[string]string{
 //   - admincount, haslaps and trustedtoauth are not clues.
 //   - enabled is not a clue. A row has the value that the entry has, and
 //     bhq writes it only when it is false.
+//   - Only users and computers with a RID of 1000 or more are listed.
 func TestBuildPropertyCluesMatchesOracle(t *testing.T) {
-	rows := 0
+	rows, skipped := 0, 0
 	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
 		golden, _ := want["property_clues"].([]any)
 		wantRows := []any{}
@@ -131,12 +158,16 @@ func TestBuildPropertyCluesMatchesOracle(t *testing.T) {
 			if len(properties) == 0 {
 				continue
 			}
+			id, _ := row["id"].(string)
+			if (typ != "users" && typ != "computers") || !ridAtLeast1000(id) {
+				skipped++
+				continue
+			}
 			var entry struct {
 				Properties struct {
 					Enabled *bool `json:"enabled"`
 				}
 			}
-			id, _ := row["id"].(string)
 			o, ok := graph.New(c).Object(id)
 			if !ok {
 				t.Fatalf("golden property_clues[%d]: the collection has no object %s", i, format(row["id"]))
@@ -158,7 +189,18 @@ func TestBuildPropertyCluesMatchesOracle(t *testing.T) {
 			t.Error(d)
 		}
 	})
-	if rows == 0 {
-		t.Fatal("no property_clues row in the golden reports")
+	if rows == 0 || skipped == 0 {
+		t.Fatalf("the golden reports have %d rows that houndbrief lists and %d that it does not, want both", rows, skipped)
 	}
+}
+
+// ridAtLeast1000 reports whether id ends with "-" and a decimal number that
+// is 1000 or more.
+func ridAtLeast1000(id string) bool {
+	i := strings.LastIndexByte(id, '-')
+	if i < 0 {
+		return false
+	}
+	rid, err := strconv.ParseUint(id[i+1:], 10, 32)
+	return err == nil && rid >= 1000
 }
