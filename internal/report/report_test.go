@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/soloclz/houndbrief/internal/collection"
@@ -162,6 +163,26 @@ func forEachGolden(t *testing.T, check func(t *testing.T, c collection.Collectio
 	}
 	if typeRefused != typeRefusedCases {
 		t.Errorf("Load rejects %d report.json cases for a member of the wrong JSON type, want %d", typeRefused, typeRefusedCases)
+	}
+}
+
+// TestBuildMembers checks that the report has no analysis member. The
+// warnings are a member of the report, and the scope of the analyses is in
+// the documentation.
+func TestBuildMembers(t *testing.T) {
+	raw, err := json.Marshal(report.Build(collection.Collection{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var members map[string]jsontext.Value
+	if err := json.Unmarshal(raw, &members); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := members["analysis"]; ok {
+		t.Errorf("the report has an analysis member:\n%s", raw)
+	}
+	if got := string(members["warnings"]); !strings.HasPrefix(got, "[") {
+		t.Errorf("warnings = %s, want a JSON array", got)
 	}
 }
 

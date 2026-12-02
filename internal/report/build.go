@@ -39,51 +39,6 @@ type Collection struct {
 	Metadata map[string]collection.Meta `json:"metadata"`
 }
 
-// Scope tells what the analyses of the report cover. It is the same for each
-// report.
-type Scope struct {
-	// PathEdges are the kinds of edges that the paths of the report follow.
-	PathEdges []string `json:"path_edges"`
-
-	// SeparateFindings are the findings that the report gives apart from
-	// the paths.
-	SeparateFindings []string `json:"separate_findings"`
-
-	// NotModeled are the conditions that the analyses do not take into
-	// account. A path or finding that depends on one of them is not in the
-	// report.
-	NotModeled []string `json:"not_modeled"`
-}
-
-var scope = Scope{
-	PathEdges: []string{"ACL object control", "group membership"},
-	SeparateFindings: []string{
-		"Kerberoast", "AS-REP roast", "delegation", "DCSync",
-		"conditional routes with host/account/object states",
-		"sessions, SID history, user rights, policy scope, and AD CS conditions",
-	},
-	NotModeled: []string{
-		"domain/forest trust traversal",
-		"effective GPO application (candidate scope is reported separately)",
-		"verified AD CS certificate attack paths (recorded conditions are reported separately)",
-		"live session validity and credential availability",
-		"effective user rights and SID-filtering decisions",
-		"edge exploitation preconditions",
-		"effective access checks (deny ACEs and token restrictions)",
-		"Entra ID and hybrid identity",
-	},
-}
-
-// Analysis tells the scope of the analyses, and the limits of the
-// collection that the reader must know when a finding is not in the report.
-type Analysis struct {
-	Scope Scope `json:"scope"`
-
-	// Warnings holds one sentence for each limit of the collection, such as
-	// an object type that has no objects.
-	Warnings []string `json:"warnings"`
-}
-
 // An ASREPRoastableUser is a user that does not need Kerberos
 // pre-authentication. Any user can get an AS-REP for it, which is encrypted
 // with a key from the password of the user, and try to crack the password
@@ -281,7 +236,10 @@ type DCSyncGrant struct {
 // A Report is the report of a collection.
 type Report struct {
 	Collection Collection `json:"collection"`
-	Analysis   Analysis   `json:"analysis"`
+
+	// Warnings holds one sentence for each limit of the collection, such as
+	// an object type that has no objects.
+	Warnings []string `json:"warnings"`
 
 	// ASREPRoastable holds the users whose dontreqpreauth property is true,
 	// in the order of collection.Collection.Objects. Deleted users are
@@ -331,8 +289,7 @@ func Build(c collection.Collection) Report {
 	r.Trusts = buildTrusts(c, g)
 	r.DCSync = buildDCSync(c, g)
 	r.Collection = col
-	r.Analysis.Scope = scope
-	r.Analysis.Warnings = warnings
+	r.Warnings = warnings
 
 	return r
 }

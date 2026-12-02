@@ -119,24 +119,13 @@ func TestBuildWarnings(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			analysis, ok := section(t, report.Build(tt.c), "analysis").(map[string]any)
-			if !ok {
-				t.Fatalf("analysis is not a JSON object")
-			}
-			got, ok := analysis["warnings"]
-			if !ok {
-				t.Fatalf("analysis has no warnings member")
-			}
-			for _, d := range diffJSON("analysis.warnings", got, decode(t, tt.want)) {
+			got := section(t, report.Build(tt.c), "warnings")
+			for _, d := range diffJSON("warnings", got, decode(t, tt.want)) {
 				t.Error(d)
 			}
 		})
 	}
 }
-
-// localAccess is the separate finding of bhq that houndbrief does not have,
-// because it does not read the local groups of computers.
-const localAccess = "local admin and remote access"
 
 // skippedWarnings match the warnings of bhq that houndbrief does not write.
 var skippedWarnings = []*regexp.Regexp{
@@ -185,23 +174,14 @@ func houndbriefWarnings(bhq []any) []any {
 	return warnings
 }
 
-// TestBuildAnalysisMatchesOracle compares the analysis member of each golden
-// report.json with Build. The scope of houndbrief does not have localAccess,
-// and the warnings are changed by houndbriefWarnings.
-func TestBuildAnalysisMatchesOracle(t *testing.T) {
+// TestBuildWarningsMatchesOracle compares analysis.warnings of each golden
+// report.json, changed by houndbriefWarnings, with the warnings member of
+// Build.
+func TestBuildWarningsMatchesOracle(t *testing.T) {
 	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
-		wantAnalysis := want["analysis"].(map[string]any)
-		scope := wantAnalysis["scope"].(map[string]any)
-		findings := scope["separate_findings"].([]any)
-		i := slices.Index(findings, any(localAccess))
-		if i < 0 {
-			t.Fatalf("analysis.scope.separate_findings of report.json has no %q", localAccess)
-		}
-		scope["separate_findings"] = slices.Delete(findings, i, i+1)
-		wantAnalysis["warnings"] = houndbriefWarnings(wantAnalysis["warnings"].([]any))
-
-		got := section(t, report.Build(c), "analysis")
-		for _, d := range diffJSON("analysis", got, wantAnalysis) {
+		wantWarnings := houndbriefWarnings(want["analysis"].(map[string]any)["warnings"].([]any))
+		got := section(t, report.Build(c), "warnings")
+		for _, d := range diffJSON("warnings", got, any(wantWarnings)) {
 			t.Error(d)
 		}
 	})
