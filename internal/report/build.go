@@ -256,10 +256,13 @@ type DCSyncGrant struct {
 	Deleted bool `json:"deleted"`
 }
 
-// A Step is one edge of a path: the relationship from the object before it
-// to the object To.
+// A Step is one step of a path, from the object before it to the object To.
 type Step struct {
-	Relationship string `json:"relationship"`
+	// Relationships holds each relationship that the collection records
+	// from the object before the step to the object To: the control rights
+	// in the order of the Aces of To, and then MemberOf. One of them is
+	// sufficient for the step.
+	Relationships []string `json:"relationships"`
 
 	// To is the qualified name of the object that the step goes to.
 	To string `json:"to"`
@@ -271,15 +274,18 @@ type Step struct {
 
 // A Reacher is a principal that is not a target and that reaches a target
 // through the edges of the graph. A target is a user or a group with a
-// well-known privileged RID.
+// well-known privileged RID, a principal of the dcsync member that the
+// collection has, or a group with the name DNSADMINS.
 type Reacher struct {
 	// Name is the qualified name of the principal, or its SID if the
 	// collection does not have the principal.
 	Name    string `json:"name"`
 	Deleted bool   `json:"deleted"`
 
-	// Member is true if each step of Path is MemberOf: the principal has
-	// the privileges of the target already.
+	// Member is true if each step of Path has MemberOf: the principal has
+	// the privileges of the target already. Member is for Path only. If it
+	// is false, the principal can still have a longer path of MemberOf
+	// steps.
 	Member bool `json:"member"`
 
 	// Path is a shortest path from the principal to a target. A path whose
@@ -715,13 +721,20 @@ func buildReachers(c collection.Collection, g *graph.Graph) []Reacher {
 				break
 			}
 
-			if edge.Relationship != "MemberOf" {
+			var relationships []string
+			for out := range g.Out(current) {
+				if out.To == edge.To {
+					relationships = append(relationships, out.Relationship)
+				}
+			}
+
+			if !slices.Contains(relationships, "MemberOf") {
 				isMemberOf = false
 			}
 			path = append(path, Step{
-				Relationship: edge.Relationship,
-				To:           g.QualifiedName(edge.To),
-				Deleted:      g.Deleted(edge.To),
+				Relationships: relationships,
+				To:            g.QualifiedName(edge.To),
+				Deleted:       g.Deleted(edge.To),
 			})
 			current = edge.To
 		}

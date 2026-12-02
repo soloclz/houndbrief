@@ -78,19 +78,19 @@ func TestBuildReachers(t *testing.T) {
 			named("1101", "ALICE@TEST.LOCAL", ""),
 			named("1102", "BOB@TEST.LOCAL", ""),
 		}, `[{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": true,
-			"path": [{"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}]`},
+			"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}]`},
 		// The primary group of a user or a computer is a membership.
 		{"primary group", []collection.Object{
 			group("512", daName),
 			named("1101", "ALICE@TEST.LOCAL", `"PrimaryGroupSID": "`+da+`"`),
 		}, `[{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": true,
-			"path": [{"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}]`},
+			"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}]`},
 		// A control right on a target is a step, and member is false.
 		{"control", []collection.Object{
 			controlled(group("512", daName), bob, "GenericAll"),
 			named("1102", "BOB@TEST.LOCAL", ""),
 		}, `[{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
-			"path": [{"relationship": "GenericAll", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}]`},
+			"path": [{"relationships": ["GenericAll"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}]`},
 		// A path has a step for each edge, from the principal to the target.
 		// member is false if one step is a control right. The rows are in
 		// the order of the number of steps, and then of the name.
@@ -103,16 +103,16 @@ func TestBuildReachers(t *testing.T) {
 			named("1104", "DAVE@TEST.LOCAL", ""),
 		}, `[
 			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "IT@TEST.LOCAL", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "ForceChangePassword", "to": "ALICE@TEST.LOCAL", "deleted": false}, {"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["ForceChangePassword"], "to": "ALICE@TEST.LOCAL", "deleted": false}, {"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "CAROL@TEST.LOCAL", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "IT@TEST.LOCAL", "deleted": false}, {"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "IT@TEST.LOCAL", "deleted": false}, {"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "DAVE@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "GenericWrite", "to": "BOB@TEST.LOCAL", "deleted": false}, {"relationship": "ForceChangePassword", "to": "ALICE@TEST.LOCAL", "deleted": false},
-					{"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
+				"path": [{"relationships": ["GenericWrite"], "to": "BOB@TEST.LOCAL", "deleted": false}, {"relationships": ["ForceChangePassword"], "to": "ALICE@TEST.LOCAL", "deleted": false},
+					{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
 		]`},
 		// A principal has one row, with a shortest path. Bob reaches the
 		// target in one step, and in two steps through Alice.
@@ -122,18 +122,44 @@ func TestBuildReachers(t *testing.T) {
 			named("1102", "BOB@TEST.LOCAL", ""),
 		}, `[
 			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "AddMember", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
+				"path": [{"relationships": ["AddMember"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
 		]`},
-		// When two paths have the same number of steps, the row has the one
-		// that graph.Graph.In gives first: a control right comes before a
-		// membership.
-		{"control before membership", []collection.Object{
-			controlled(group("512", daName, alice), alice, "GenericAll"),
+		// A step has each relationship from its object to the next one, in
+		// the order of graph.Graph.Out: control rights in the order of the
+		// Aces, and then MemberOf. A right that two ACEs give is there one
+		// time. A right on an object that is not the next object of the path
+		// is not there: Carol also controls Dave.
+		{"relationships of a step", []collection.Object{
+			controlled(group("512", daName), carol, "GenericAll"),
+			named("1102", "BOB@TEST.LOCAL", ""),
+			named("1103", "CAROL@TEST.LOCAL", aces(bob, "GenericWrite", bob, "WriteDacl", bob, "GenericWrite")),
+			named("1104", "DAVE@TEST.LOCAL", aces(carol, "GenericAll", bob, "ForceChangePassword")),
+		}, `[
+			{"name": "CAROL@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["GenericAll"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["GenericWrite", "WriteDacl"], "to": "CAROL@TEST.LOCAL", "deleted": false},
+					{"relationships": ["GenericAll"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
+		]`},
+		// member is true if each step of the path has MemberOf. Alice is a
+		// member of the target and also controls it. Bob is a member of IT,
+		// but IT only controls the target.
+		{"member with a control right", []collection.Object{
+			controlled(group("512", daName, alice), alice, "GenericAll", it, "WriteDacl"),
+			controlled(group("1601", "IT@TEST.LOCAL", bob), bob, "AddMember"),
 			named("1101", "ALICE@TEST.LOCAL", ""),
-		}, `[{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
-			"path": [{"relationship": "GenericAll", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}]`},
+			named("1102", "BOB@TEST.LOCAL", ""),
+		}, `[
+			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": true,
+				"path": [{"relationships": ["GenericAll", "MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+			{"name": "IT@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["WriteDacl"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["AddMember", "MemberOf"], "to": "IT@TEST.LOCAL", "deleted": false},
+					{"relationships": ["WriteDacl"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
+		]`},
 		// A target is a user or a group that has one of these RIDs: 500, 512,
 		// 518, 519, 520, 526, 527, 544, 548, 549, 550, 551. Each object below
 		// has a member or a control right from a different principal, and
@@ -162,29 +188,29 @@ func TestBuildReachers(t *testing.T) {
 			account("ous", "OU-512", `"Properties": {"name": "OU@TEST.LOCAL"}, `+aces("S-1-5-21-9-9-9-1020", "GenericAll")),
 		}, `[
 			{"name": "S-1-5-21-9-9-9-1001", "deleted": false, "member": false,
-				"path": [{"relationship": "ForceChangePassword", "to": "ADMINISTRATOR@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["ForceChangePassword"], "to": "ADMINISTRATOR@TEST.LOCAL", "deleted": false}]},
 			{"name": "S-1-5-21-9-9-9-1002", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "G512@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "G512@TEST.LOCAL", "deleted": false}]},
 			{"name": "S-1-5-21-9-9-9-1003", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "G518@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "G518@TEST.LOCAL", "deleted": false}]},
 			{"name": "S-1-5-21-9-9-9-1004", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "G519@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "G519@TEST.LOCAL", "deleted": false}]},
 			{"name": "S-1-5-21-9-9-9-1005", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "G520@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "G520@TEST.LOCAL", "deleted": false}]},
 			{"name": "S-1-5-21-9-9-9-1006", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "G526@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "G526@TEST.LOCAL", "deleted": false}]},
 			{"name": "S-1-5-21-9-9-9-1007", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "G527@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "G527@TEST.LOCAL", "deleted": false}]},
 			{"name": "S-1-5-21-9-9-9-1008", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "G544@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "G544@TEST.LOCAL", "deleted": false}]},
 			{"name": "S-1-5-21-9-9-9-1009", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "G548@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "G548@TEST.LOCAL", "deleted": false}]},
 			{"name": "S-1-5-21-9-9-9-1010", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "G549@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "G549@TEST.LOCAL", "deleted": false}]},
 			{"name": "S-1-5-21-9-9-9-1011", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "G550@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "G550@TEST.LOCAL", "deleted": false}]},
 			{"name": "S-1-5-21-9-9-9-1012", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "G551@TEST.LOCAL", "deleted": false}]}
+				"path": [{"relationships": ["MemberOf"], "to": "G551@TEST.LOCAL", "deleted": false}]}
 		]`},
 		// A target is not a reacher: Administrator is a member of Domain
 		// Admins and has no row. A path ends at the first target.
@@ -193,7 +219,7 @@ func TestBuildReachers(t *testing.T) {
 			named("500", "ADMINISTRATOR@TEST.LOCAL", aces(alice, "ForceChangePassword")),
 			named("1101", "ALICE@TEST.LOCAL", ""),
 		}, `[{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
-			"path": [{"relationship": "ForceChangePassword", "to": "ADMINISTRATOR@TEST.LOCAL", "deleted": false}]}]`},
+			"path": [{"relationships": ["ForceChangePassword"], "to": "ADMINISTRATOR@TEST.LOCAL", "deleted": false}]}]`},
 		// Each edge of the graph is a step. ReadLAPSPassword, AddAllowedToAct
 		// and WriteAllowedToAct give access to the host of a computer, and
 		// its account can be taken from the host.
@@ -207,15 +233,15 @@ func TestBuildReachers(t *testing.T) {
 			named("1104", "DAVE@TEST.LOCAL", ""),
 		}, `[
 			{"name": "WS01.TEST.LOCAL", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "ReadLAPSPassword", "to": "WS01.TEST.LOCAL", "deleted": false}, {"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["ReadLAPSPassword"], "to": "WS01.TEST.LOCAL", "deleted": false}, {"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "AddAllowedToAct", "to": "WS01.TEST.LOCAL", "deleted": false}, {"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["AddAllowedToAct"], "to": "WS01.TEST.LOCAL", "deleted": false}, {"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "CAROL@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "WriteAllowedToAct", "to": "WS01.TEST.LOCAL", "deleted": false}, {"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["WriteAllowedToAct"], "to": "WS01.TEST.LOCAL", "deleted": false}, {"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "DAVE@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "GenericAll", "to": "WS01.TEST.LOCAL", "deleted": false}, {"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
+				"path": [{"relationships": ["GenericAll"], "to": "WS01.TEST.LOCAL", "deleted": false}, {"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
 		]`},
 		// A deleted object can be at each position of a path. The deleted
 		// member of a row is for the principal, and the deleted member of a
@@ -227,10 +253,10 @@ func TestBuildReachers(t *testing.T) {
 			named("1102", "BOB@TEST.LOCAL", `"IsDeleted": true, `+aces(alice, "ForceChangePassword")),
 		}, `[
 			{"name": "BOB@TEST.LOCAL", "deleted": true, "member": false,
-				"path": [{"relationship": "GenericAll", "to": "ENTERPRISE ADMINS@TEST.LOCAL", "deleted": true}]},
+				"path": [{"relationships": ["GenericAll"], "to": "ENTERPRISE ADMINS@TEST.LOCAL", "deleted": true}]},
 			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "ForceChangePassword", "to": "BOB@TEST.LOCAL", "deleted": true},
-					{"relationship": "GenericAll", "to": "ENTERPRISE ADMINS@TEST.LOCAL", "deleted": true}]}
+				"path": [{"relationships": ["ForceChangePassword"], "to": "BOB@TEST.LOCAL", "deleted": true},
+					{"relationships": ["GenericAll"], "to": "ENTERPRISE ADMINS@TEST.LOCAL", "deleted": true}]}
 		]`},
 		// A path without deleted objects comes before a shorter path with
 		// one. Alice reaches the target in two steps through the deleted Bob
@@ -245,16 +271,16 @@ func TestBuildReachers(t *testing.T) {
 			named("1104", "DAVE@TEST.LOCAL", ""),
 		}, `[
 			{"name": "BOB@TEST.LOCAL", "deleted": true, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "IT@TEST.LOCAL", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "CAROL@TEST.LOCAL", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "IT@TEST.LOCAL", "deleted": false}, {"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "IT@TEST.LOCAL", "deleted": false}, {"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "DAVE@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "GenericAll", "to": "BOB@TEST.LOCAL", "deleted": true}, {"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["GenericAll"], "to": "BOB@TEST.LOCAL", "deleted": true}, {"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "ForceChangePassword", "to": "CAROL@TEST.LOCAL", "deleted": false}, {"relationship": "MemberOf", "to": "IT@TEST.LOCAL", "deleted": false},
-					{"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
+				"path": [{"relationships": ["ForceChangePassword"], "to": "CAROL@TEST.LOCAL", "deleted": false}, {"relationships": ["MemberOf"], "to": "IT@TEST.LOCAL", "deleted": false},
+					{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
 		]`},
 		// A principal that the collection does not have has a row, with its
 		// SID as the name.
@@ -262,9 +288,9 @@ func TestBuildReachers(t *testing.T) {
 			controlled(group("512", daName, "TEST.LOCAL-S-1-5-11"), "S-1-5-21-9-9-9-1001", "WriteDacl"),
 		}, `[
 			{"name": "S-1-5-21-9-9-9-1001", "deleted": false, "member": false,
-				"path": [{"relationship": "WriteDacl", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["WriteDacl"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "TEST.LOCAL-S-1-5-11", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
+				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
 		]`},
 		// A path does not go through an object that the collection does not
 		// have. The primary group of Alice is such a group, and the group
@@ -273,7 +299,7 @@ func TestBuildReachers(t *testing.T) {
 			controlled(group("512", daName), "S-1-5-21-9-9-9-1601", "GenericAll"),
 			named("1101", "ALICE@TEST.LOCAL", `"PrimaryGroupSID": "S-1-5-21-9-9-9-1601"`),
 		}, `[{"name": "S-1-5-21-9-9-9-1601", "deleted": false, "member": false,
-			"path": [{"relationship": "GenericAll", "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}]`},
+			"path": [{"relationships": ["GenericAll"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}]`},
 		// A principal of the dcsync member of the report is a target. Carol
 		// holds DCSync, and the group SYNC holds the two replication rights.
 		// Carol is also a member of SYNC, and a target has no row.
@@ -285,9 +311,9 @@ func TestBuildReachers(t *testing.T) {
 			named("1103", "CAROL@TEST.LOCAL", aces(alice, "ForceChangePassword")),
 		}, `[
 			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "ForceChangePassword", "to": "CAROL@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["ForceChangePassword"], "to": "CAROL@TEST.LOCAL", "deleted": false}]},
 			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "SYNC@TEST.LOCAL", "deleted": false}]}
+				"path": [{"relationships": ["MemberOf"], "to": "SYNC@TEST.LOCAL", "deleted": false}]}
 		]`},
 		// A principal that is in dcsync for a right that controls the domain
 		// is a target too. A deleted principal of dcsync is a target.
@@ -299,9 +325,9 @@ func TestBuildReachers(t *testing.T) {
 			named("1104", "DAVE@TEST.LOCAL", `"IsDeleted": true, `+aces(bob, "GenericAll")),
 		}, `[
 			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "GenericWrite", "to": "CAROL@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["GenericWrite"], "to": "CAROL@TEST.LOCAL", "deleted": false}]},
 			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationship": "GenericAll", "to": "DAVE@TEST.LOCAL", "deleted": true}]}
+				"path": [{"relationships": ["GenericAll"], "to": "DAVE@TEST.LOCAL", "deleted": true}]}
 		]`},
 		// These are not targets: a principal that dcsync does not list
 		// because it holds the rights by default (the group 516), a
@@ -327,11 +353,11 @@ func TestBuildReachers(t *testing.T) {
 			named("1103", "CAROL@TEST.LOCAL", ""),
 		}, `[
 			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "DNSADMINS@TEST.LOCAL", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "DNSADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "DnsAdmins@other.local", "deleted": false}]},
+				"path": [{"relationships": ["MemberOf"], "to": "DnsAdmins@other.local", "deleted": false}]},
 			{"name": "CAROL@TEST.LOCAL", "deleted": false, "member": true,
-				"path": [{"relationship": "MemberOf", "to": "DNSADMINS", "deleted": false}]}
+				"path": [{"relationships": ["MemberOf"], "to": "DNSADMINS", "deleted": false}]}
 		]`},
 		// These are not targets: a group whose name only starts with or
 		// ends with DNSADMINS, and an object with the name that is not a
@@ -369,8 +395,9 @@ var reachersDiffer = map[string]string{
 // report.json with Build, except for the cases in reachersDiffer. bhq has no
 // row for a deleted principal or for a principal that the collection does not
 // have, and its paths do not go through deleted objects, so those rows of
-// houndbrief are not compared. The order of the rows is not compared: bhq
-// puts rows in the order of the short names.
+// houndbrief are not compared. bhq has one relationship for a step, and it is
+// compared with the first relationship of the step of houndbrief. The order
+// of the rows is not compared: bhq puts rows in the order of the short names.
 func TestBuildReachersMatchesOracle(t *testing.T) {
 	for name := range reachersDiffer {
 		if _, err := os.Stat(filepath.Join("../../testdata", name, "want/report.json")); err != nil {
@@ -425,7 +452,8 @@ func TestBuildReachersMatchesOracle(t *testing.T) {
 				if len(names) != 1 {
 					t.Fatalf("%s is the qualified name of objects with %d short names, want 1", format(step["to"]), len(names))
 				}
-				steps = append(steps, map[string]any{"relationship": step["relationship"], "to": names[0]})
+				// bhq writes the relationship that it finds first.
+				steps = append(steps, map[string]any{"relationship": step["relationships"].([]any)[0], "to": names[0]})
 			}
 			gotRows = append(gotRows, map[string]any{"name": row["name"], "path": steps})
 		}
