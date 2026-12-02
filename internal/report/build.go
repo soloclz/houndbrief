@@ -25,6 +25,12 @@ const workstationTrustAccount = 0x1000
 // WriteOwner or Owns a principal can give itself the replication rights.
 var dcsyncRights = []string{"DCSync", "GetChanges", "GetChangesAll", "AllExtendedRights", "GenericAll", "WriteDacl", "WriteOwner", "Owns"}
 
+var highValueRIDSuffix = []string{
+	"-500", "-512", "-518", "-519",
+	"-520", "-526", "-527", "-544",
+	"-548", "-549", "-550", "-551",
+}
+
 // Collection tells what files and objects a collection holds.
 type Collection struct {
 	// Users, Groups and Computers are the numbers of user, group and
@@ -245,6 +251,37 @@ type DCSyncGrant struct {
 	Deleted bool `json:"deleted"`
 }
 
+// A Step is one edge of a path: the relationship from the object before it
+// to the object To.
+type Step struct {
+	Relationship string `json:"relationship"`
+
+	// To is the qualified name of the object that the step goes to.
+	To string `json:"to"`
+
+	// Deleted is true if the object To is deleted. The step applies only
+	// after someone restores the object.
+	Deleted bool `json:"deleted"`
+}
+
+// A Reacher is a principal that is not a target and that reaches a target
+// through the edges of the graph. A target is a user or a group with a
+// well-known privileged RID.
+type Reacher struct {
+	// Name is the qualified name of the principal, or its SID if the
+	// collection does not have the principal.
+	Name    string `json:"name"`
+	Deleted bool   `json:"deleted"`
+
+	// Member is true if each step of Path is MemberOf: the principal has
+	// the privileges of the target already.
+	Member bool `json:"member"`
+
+	// Path is a shortest path from the principal to a target. A path whose
+	// steps go to no deleted object comes before a shorter path with one.
+	Path []Step `json:"path"`
+}
+
 // A Report is the report of a collection.
 type Report struct {
 	Collection Collection `json:"collection"`
@@ -286,6 +323,10 @@ type Report struct {
 	// Domain Controllers. A principal that gets the two rights only
 	// through its groups is not included.
 	DCSync []DCSyncGrant `json:"dcsync"`
+
+	// Reachers is in the order of the number of steps of Path, and then of
+	// Name.
+	Reachers []Reacher `json:"reachers"`
 }
 
 // Build returns the report of c.
@@ -300,6 +341,7 @@ func Build(c collection.Collection) Report {
 	r.Delegation = buildDelegation(c, g)
 	r.Trusts = buildTrusts(c, g)
 	r.DCSync = buildDCSync(c, g)
+	r.Reachers = buildReachers(c, g)
 	r.Collection = col
 	r.Warnings = warnings
 
@@ -666,6 +708,98 @@ func buildDCSync(c collection.Collection, g *graph.Graph) []DCSyncGrant {
 	return dcsync
 }
 
+func buildReachers(c collection.Collection, g *graph.Graph) []Reacher {
+	reachers := []Reacher{}
+	var targets []string
+	isTarget := make(map[string]bool)
+	for _, o := range c.Objects {
+		if (o.Type != "users" && o.Type != "groups") || !isHighValueRID(o.ObjectIdentifier) {
+			continue
+		}
+		targets = append(targets, o.ObjectIdentifier)
+		isTarget[o.ObjectIdentifier] = true
+	}
+
+	edgeMapWithoutDeleted, found1 := search(g, targets, isTarget, true)
+	edgeMapWithDeleted, found2 := search(g, targets, isTarget, false)
+	found := found1
+	for _, sid := range found2 {
+		if _, ok := edgeMapWithoutDeleted[sid]; !ok {
+			found = append(found, sid)
+		}
+	}
+
+	for _, edgeFrom := range found {
+		var path []Step
+		isMemberOf := true
+		current := edgeFrom
+		edgeMap := edgeMapWithDeleted
+		if _, ok := edgeMapWithoutDeleted[edgeFrom]; ok {
+			edgeMap = edgeMapWithoutDeleted
+		}
+
+		for {
+			edge, ok := edgeMap[current]
+			if !ok {
+				break
+			}
+
+			if edge.Relationship != "MemberOf" {
+				isMemberOf = false
+			}
+			path = append(path, Step{
+				Relationship: edge.Relationship,
+				To:           g.QualifiedName(edge.To),
+				Deleted:      g.Deleted(edge.To),
+			})
+			current = edge.To
+		}
+
+		reachers = append(reachers, Reacher{
+			Name:    g.QualifiedName(edgeFrom),
+			Deleted: g.Deleted(edgeFrom),
+			Member:  isMemberOf,
+			Path:    path,
+		})
+	}
+
+	slices.SortStableFunc(reachers, func(r1, r2 Reacher) int {
+		return cmp.Or(
+			cmp.Compare(len(r1.Path), len(r2.Path)),
+			cmp.Compare(r1.Name, r2.Name),
+		)
+	})
+	return reachers
+}
+
+func search(g *graph.Graph, targets []string, isTarget map[string]bool, skipDeleted bool) (map[string]graph.Edge, []string) {
+	edgeMap := make(map[string]graph.Edge)
+	t := slices.Clone(targets)
+	queue := slices.DeleteFunc(t, func(t string) bool {
+		return skipDeleted && g.Deleted(t)
+	})
+	var found []string
+	for len(queue) > 0 {
+		current := queue[0]
+		queue = queue[1:]
+
+		for edge := range g.In(current) {
+			if _, ok := edgeMap[edge.From]; ok || isTarget[edge.From] {
+				continue
+			}
+
+			if _, ok := g.Object(edge.From); ok && !(skipDeleted && g.Deleted(edge.From)) {
+				queue = append(queue, edge.From)
+			}
+
+			edgeMap[edge.From] = edge
+			found = append(found, edge.From)
+		}
+	}
+
+	return edgeMap, found
+}
+
 func isDefaultDCSyncHolder(id string) bool {
 	return slices.ContainsFunc([]string{"-512", "-516", "-519", "-544", "S-1-5-9"}, func(s string) bool {
 		return strings.HasSuffix(id, s)
@@ -693,4 +827,10 @@ func rid(sid string) (int, bool) {
 		return 0, false
 	}
 	return r, true
+}
+
+func isHighValueRID(sid string) bool {
+	return slices.ContainsFunc(highValueRIDSuffix, func(s string) bool {
+		return strings.HasSuffix(sid, s)
+	})
 }
