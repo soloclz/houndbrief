@@ -30,11 +30,15 @@ func TestBuildDCSync(t *testing.T) {
 		alice = testDomain + "-1101"
 		bob   = testDomain + "-1102"
 		carol = testDomain + "-1103"
+		dave  = testDomain + "-1104"
+		erin  = testDomain + "-1105"
 	)
 	users := []collection.Object{
 		user("1101", `"Properties": {"name": "ALICE@TEST.LOCAL", "samaccountname": "alice"}`),
 		user("1102", `"Properties": {"name": "BOB@TEST.LOCAL", "samaccountname": "bob"}`),
 		user("1103", `"Properties": {"name": "CAROL@TEST.LOCAL", "samaccountname": "carol"}`),
+		user("1104", `"Properties": {"name": "DAVE@TEST.LOCAL", "samaccountname": "dave"}`),
+		user("1105", `"Properties": {"name": "ERIN@TEST.LOCAL", "samaccountname": "erin"}`),
 	}
 	domain := func(members string) collection.Object {
 		return account("domains", testDomain, `"Properties": {"name": "TEST.LOCAL"}, `+members)
@@ -49,11 +53,43 @@ func TestBuildDCSync(t *testing.T) {
 		// the right DCSync, or the two rights GetChanges and GetChangesAll.
 		// The order is the order in which the principals first appear in
 		// Aces.
-		{"rights", append([]collection.Object{
+		{"replication rights", append([]collection.Object{
 			domain(aces(bob, "GetChanges", alice, "DCSync", carol, "GetChangesAll", bob, "GetChangesAll")),
 		}, users...), `[
-			{"domain": "TEST.LOCAL", "principal": "BOB@TEST.LOCAL", "deleted": false},
-			{"domain": "TEST.LOCAL", "principal": "ALICE@TEST.LOCAL", "deleted": false}
+			{"domain": "TEST.LOCAL", "principal": "BOB@TEST.LOCAL", "rights": ["GetChanges", "GetChangesAll"], "deleted": false},
+			{"domain": "TEST.LOCAL", "principal": "ALICE@TEST.LOCAL", "rights": ["DCSync"], "deleted": false}
+		]`},
+		// AllExtendedRights and GenericAll include the rights for DCSync.
+		// With WriteDacl, WriteOwner or Owns, the principal can give itself
+		// the rights. One of these rights lists the principal.
+		{"control rights", append([]collection.Object{
+			domain(aces(alice, "AllExtendedRights", bob, "GenericAll", carol, "WriteDacl", dave, "WriteOwner", erin, "Owns")),
+		}, users...), `[
+			{"domain": "TEST.LOCAL", "principal": "ALICE@TEST.LOCAL", "rights": ["AllExtendedRights"], "deleted": false},
+			{"domain": "TEST.LOCAL", "principal": "BOB@TEST.LOCAL", "rights": ["GenericAll"], "deleted": false},
+			{"domain": "TEST.LOCAL", "principal": "CAROL@TEST.LOCAL", "rights": ["WriteDacl"], "deleted": false},
+			{"domain": "TEST.LOCAL", "principal": "DAVE@TEST.LOCAL", "rights": ["WriteOwner"], "deleted": false},
+			{"domain": "TEST.LOCAL", "principal": "ERIN@TEST.LOCAL", "rights": ["Owns"], "deleted": false}
+		]`},
+		// rights holds the rights that the principal has on the domain, of
+		// the eight that the section reads, each one time and in this order:
+		// DCSync, GetChanges, GetChangesAll, AllExtendedRights, GenericAll,
+		// WriteDacl, WriteOwner, Owns. The order in Aces does not change it.
+		{"rights member", append([]collection.Object{
+			domain(aces(
+				alice, "Owns", alice, "WriteOwner", alice, "WriteDacl", alice, "GenericAll", alice, "AllExtendedRights",
+				alice, "GetChangesAll", alice, "GetChanges", alice, "DCSync",
+				alice, "Owns", alice, "DCSync",
+				// Rights that the section does not read.
+				alice, "GetChangesInFilteredSet", alice, "GenericWrite", alice, "ReadLAPSPassword",
+				// A principal with WriteDacl is listed, and its rights has
+				// the GetChanges that does not list a principal alone.
+				bob, "WriteDacl", bob, "GetChanges",
+			)),
+		}, users...), `[
+			{"domain": "TEST.LOCAL", "principal": "ALICE@TEST.LOCAL", "deleted": false,
+				"rights": ["DCSync", "GetChanges", "GetChangesAll", "AllExtendedRights", "GenericAll", "WriteDacl", "WriteOwner", "Owns"]},
+			{"domain": "TEST.LOCAL", "principal": "BOB@TEST.LOCAL", "rights": ["GetChanges", "WriteDacl"], "deleted": false}
 		]`},
 		{"not listed", append([]collection.Object{
 			domain(aces(
@@ -61,77 +97,75 @@ func TestBuildDCSync(t *testing.T) {
 				alice, "GetChanges",
 				bob, "GetChangesAll",
 				// Other rights, and names that differ in case.
-				carol, "GetChanges", carol, "GetChangesInFilteredSet", carol, "GenericAll", carol, "getchangesall", carol, "dcsync",
+				carol, "GetChanges", carol, "GetChangesInFilteredSet", carol, "GenericWrite", carol, "getchangesall", carol, "dcsync",
+				carol, "genericall", carol, "WriteDACL", carol, "owns",
 				// An ACE with no principal.
-				"", "DCSync",
+				"", "DCSync", "", "GenericAll",
 			)),
 			account("domains", "S-1-5-21-2-2-2", `"Properties": {"name": "A.LOCAL"}`),
 			account("domains", "S-1-5-21-3-3-3", `"Properties": {"name": "B.LOCAL"}, "Aces": []`),
 			account("domains", "S-1-5-21-4-4-4", `"Properties": {"name": "C.LOCAL"}, "Aces": null`),
-			account("domains", "S-1-5-21-5-5-5", `"Properties": {"name": "D.LOCAL"}, "Aces": [{"RightName": "DCSync"}, {"PrincipalSID": null, "RightName": "DCSync"}]`),
+			account("domains", "S-1-5-21-5-5-5", `"Properties": {"name": "D.LOCAL"}, "Aces": [{"RightName": "DCSync"}, {"PrincipalSID": null, "RightName": "GenericAll"}]`),
 		}, users...), `[]`},
 		// Only the Aces of a domain count.
 		{"other types", append([]collection.Object{
-			account("groups", testDomain+"-1601", `"Properties": {"name": "G@TEST.LOCAL"}, `+aces(alice, "DCSync")),
-			computer("2001", `"Properties": {"name": "WS01.TEST.LOCAL"}, `+aces(alice, "GetChanges", alice, "GetChangesAll")),
+			account("groups", testDomain+"-1601", `"Properties": {"name": "G@TEST.LOCAL"}, `+aces(alice, "DCSync", bob, "GenericAll")),
+			computer("2001", `"Properties": {"name": "WS01.TEST.LOCAL"}, `+aces(alice, "GetChanges", alice, "GetChangesAll", bob, "WriteDacl")),
 		}, users...), `[]`},
-		// The two rights must be on the same domain.
+		// The two rights must be on the same domain, and rights holds the
+		// rights on that domain only.
 		{"two domains", append([]collection.Object{
 			account("domains", "S-1-5-21-2-2-2", `"Properties": {"name": "CHILD.TEST.LOCAL"}, `+aces(alice, "GetChanges", bob, "DCSync")),
 			domain(aces(alice, "GetChangesAll", bob, "GetChanges", bob, "GetChangesAll")),
 		}, users...), `[
-			{"domain": "CHILD.TEST.LOCAL", "principal": "BOB@TEST.LOCAL", "deleted": false},
-			{"domain": "TEST.LOCAL", "principal": "BOB@TEST.LOCAL", "deleted": false}
+			{"domain": "CHILD.TEST.LOCAL", "principal": "BOB@TEST.LOCAL", "rights": ["DCSync"], "deleted": false},
+			{"domain": "TEST.LOCAL", "principal": "BOB@TEST.LOCAL", "rights": ["GetChanges", "GetChangesAll"], "deleted": false}
 		]`},
-		// A principal is listed one time for a domain.
-		{"repeated", append([]collection.Object{
-			domain(aces(alice, "DCSync", alice, "GetChanges", alice, "GetChangesAll", alice, "DCSync", alice, "GetChanges")),
-		}, users...), `[{"domain": "TEST.LOCAL", "principal": "ALICE@TEST.LOCAL", "deleted": false}]`},
 		// Each AD domain gives the rights to these principals, so they are
 		// not listed: Domain Admins (512), Domain Controllers (516),
 		// Enterprise Admins (519), Administrators (544) and Enterprise Domain
 		// Controllers (S-1-5-9).
 		{"default principals", []collection.Object{
 			domain(aces(
-				testDomain+"-512", "DCSync",
+				testDomain+"-512", "DCSync", testDomain+"-512", "GenericAll",
 				testDomain+"-516", "DCSync",
-				testDomain+"-519", "DCSync",
-				"TEST.LOCAL-S-1-5-32-544", "DCSync",
+				testDomain+"-519", "DCSync", testDomain+"-519", "WriteDacl",
+				"TEST.LOCAL-S-1-5-32-544", "DCSync", "TEST.LOCAL-S-1-5-32-544", "Owns",
 				"TEST.LOCAL-S-1-5-9", "DCSync",
 				"S-1-5-9", "DCSync",
-				"S-1-5-21-9-9-9-519", "DCSync",
+				"S-1-5-21-9-9-9-519", "WriteOwner",
 				// These are not default principals.
 				testDomain+"-1512", "DCSync",
-				testDomain+"-5160", "DCSync",
+				testDomain+"-5160", "GenericAll",
 				testDomain+"-513", "DCSync",
-				"TEST.LOCAL-S-1-5-11", "DCSync",
+				"TEST.LOCAL-S-1-5-11", "WriteDacl",
 			)),
 			account("groups", testDomain+"-512", `"Properties": {"name": "DOMAIN ADMINS@TEST.LOCAL"}`),
 			account("groups", testDomain+"-513", `"Properties": {"name": "DOMAIN USERS@TEST.LOCAL"}`),
 			account("groups", testDomain+"-1512", `"Properties": {"name": "HELPDESK@TEST.LOCAL"}`),
 		}, `[
-			{"domain": "TEST.LOCAL", "principal": "HELPDESK@TEST.LOCAL", "deleted": false},
-			{"domain": "TEST.LOCAL", "principal": "S-1-5-21-1-1-1-5160", "deleted": false},
-			{"domain": "TEST.LOCAL", "principal": "DOMAIN USERS@TEST.LOCAL", "deleted": false},
-			{"domain": "TEST.LOCAL", "principal": "TEST.LOCAL-S-1-5-11", "deleted": false}
+			{"domain": "TEST.LOCAL", "principal": "HELPDESK@TEST.LOCAL", "rights": ["DCSync"], "deleted": false},
+			{"domain": "TEST.LOCAL", "principal": "S-1-5-21-1-1-1-5160", "rights": ["GenericAll"], "deleted": false},
+			{"domain": "TEST.LOCAL", "principal": "DOMAIN USERS@TEST.LOCAL", "rights": ["DCSync"], "deleted": false},
+			{"domain": "TEST.LOCAL", "principal": "TEST.LOCAL-S-1-5-11", "rights": ["WriteDacl"], "deleted": false}
 		]`},
 		// A deleted principal is listed, because the rights apply again if
 		// someone restores it. A principal that the collection does not have
 		// is listed with its SID as the name.
 		{"deleted and unknown", []collection.Object{
-			domain(aces(alice, "DCSync", "S-1-5-21-9-9-9-1001", "GetChanges", "S-1-5-21-9-9-9-1001", "GetChangesAll", bob, "DCSync")),
+			domain(aces(alice, "DCSync", "S-1-5-21-9-9-9-1001", "GetChanges", "S-1-5-21-9-9-9-1001", "GetChangesAll", bob, "WriteDacl")),
 			user("1101", `"IsDeleted": true, "Properties": {"name": "ALICE@TEST.LOCAL"}`),
 			user("1102", `"IsDeleted": false, "Properties": {"name": "BOB@TEST.LOCAL"}`),
 		}, `[
-			{"domain": "TEST.LOCAL", "principal": "ALICE@TEST.LOCAL", "deleted": true},
-			{"domain": "TEST.LOCAL", "principal": "S-1-5-21-9-9-9-1001", "deleted": false},
-			{"domain": "TEST.LOCAL", "principal": "BOB@TEST.LOCAL", "deleted": false}
+			{"domain": "TEST.LOCAL", "principal": "ALICE@TEST.LOCAL", "rights": ["DCSync"], "deleted": true},
+			{"domain": "TEST.LOCAL", "principal": "S-1-5-21-9-9-9-1001", "rights": ["GetChanges", "GetChangesAll"], "deleted": false},
+			{"domain": "TEST.LOCAL", "principal": "BOB@TEST.LOCAL", "rights": ["WriteDacl"], "deleted": false}
 		]`},
 		// domain is the name that graph.Graph.QualifiedName gives: the name
 		// property, or else the ObjectIdentifier.
 		{"domain name", append([]collection.Object{
 			account("domains", testDomain, aces(alice, "DCSync")),
-		}, users...), `[{"domain": "S-1-5-21-1-1-1", "principal": "ALICE@TEST.LOCAL", "deleted": false}]`},
+		}, users...), `[{"domain": "S-1-5-21-1-1-1", "principal": "ALICE@TEST.LOCAL", "rights": ["DCSync"], "deleted": false}]`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -169,7 +203,10 @@ func hasDCSync(rights []string) bool {
 //   - replication_aces: the principals that the collection does not have.
 //
 // bhq lists the default principals, and the test removes them. The rows are
-// compared as a set, because bhq sorts them.
+// compared as a set, because bhq sorts them. The rights member of each row
+// of houndbrief must hold DCSync, or GetChanges and GetChangesAll, and is not
+// compared. The golden reports have no principal that is listed only for a
+// control right on a domain.
 func TestBuildDCSyncMatchesOracle(t *testing.T) {
 	live, deleted, unknown := 0, 0, 0
 	forEachGolden(t, func(t *testing.T, c collection.Collection, want map[string]any) {
@@ -225,6 +262,19 @@ func TestBuildDCSyncMatchesOracle(t *testing.T) {
 		got, ok := section(t, report.Build(c), "dcsync").([]any)
 		if !ok {
 			t.Fatal("dcsync is not an array")
+		}
+		for i, row := range got {
+			row, _ := row.(map[string]any)
+			list, _ := row["rights"].([]any)
+			var rights []string
+			for _, r := range list {
+				s, _ := r.(string)
+				rights = append(rights, s)
+			}
+			if !hasDCSync(rights) {
+				t.Errorf("dcsync[%d].rights = %s, want DCSync, or GetChanges and GetChangesAll", i, format(row["rights"]))
+			}
+			delete(row, "rights")
 		}
 		key := func(row any) string {
 			m, _ := row.(map[string]any)

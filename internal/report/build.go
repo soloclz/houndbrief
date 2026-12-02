@@ -18,6 +18,13 @@ import (
 
 const workstationTrustAccount = 0x1000
 
+// dcsyncRights are the rights on a domain that the dcsync section reads,
+// in the order in which DCSyncGrant.Rights holds them. The first three are
+// the replication rights. The rest list a principal alone: AllExtendedRights
+// and GenericAll include the replication rights, and with WriteDacl,
+// WriteOwner or Owns a principal can give itself the replication rights.
+var dcsyncRights = []string{"DCSync", "GetChanges", "GetChangesAll", "AllExtendedRights", "GenericAll", "WriteDacl", "WriteOwner", "Owns"}
+
 // Collection tells what files and objects a collection holds.
 type Collection struct {
 	// Users, Groups and Computers are the numbers of user, group and
@@ -217,16 +224,21 @@ type Delegation struct {
 	RBCD []RBCD `json:"rbcd"`
 }
 
-// A DCSyncGrant is one principal that can DCSync one domain: the Aces of the
-// domain give it the right DCSync, or the two rights GetChanges and
-// GetChangesAll. With these rights the principal can get the password hash
-// of each account of the domain.
+// A DCSyncGrant is one principal that can DCSync one domain, or can give
+// itself the rights to do so: the Aces of the domain give it the right
+// DCSync, the two rights GetChanges and GetChangesAll, or one of
+// AllExtendedRights, GenericAll, WriteDacl, WriteOwner and Owns. A principal
+// that can DCSync can get the password hash of each account of the domain.
 type DCSyncGrant struct {
 	// Domain and Principal are the names that graph.Graph.QualifiedName
 	// gives. The name of a principal that the collection does not have is
 	// its SID.
 	Domain    string `json:"domain"`
 	Principal string `json:"principal"`
+
+	// Rights holds the rights of dcsyncRights that the principal has on
+	// the domain, each one time and in the order of dcsyncRights.
+	Rights []string `json:"rights"`
 
 	// Deleted is true if AD has deleted the principal. The rights apply
 	// again if someone restores it.
@@ -606,7 +618,7 @@ func buildDCSync(c collection.Collection, g *graph.Graph) []DCSyncGrant {
 		}
 
 		var principals []string
-		pToRights := make(map[string][]string)
+		pToRights := make(map[string]map[string]bool)
 		for _, ace := range obj.Aces {
 			if ace.PrincipalSID == "" {
 				continue
@@ -614,9 +626,10 @@ func buildDCSync(c collection.Collection, g *graph.Graph) []DCSyncGrant {
 
 			if pToRights[ace.PrincipalSID] == nil {
 				principals = append(principals, ace.PrincipalSID)
+				pToRights[ace.PrincipalSID] = make(map[string]bool)
 			}
 
-			pToRights[ace.PrincipalSID] = append(pToRights[ace.PrincipalSID], ace.RightName)
+			pToRights[ace.PrincipalSID][ace.RightName] = true
 		}
 
 		for _, p := range principals {
@@ -624,14 +637,27 @@ func buildDCSync(c collection.Collection, g *graph.Graph) []DCSyncGrant {
 				continue
 			}
 
-			rights := pToRights[p]
-			if !slices.Contains(rights, "DCSync") && (!slices.Contains(rights, "GetChanges") || !slices.Contains(rights, "GetChangesAll")) {
+			var rights []string
+
+			for _, right := range dcsyncRights {
+				if pToRights[p][right] {
+					rights = append(rights, right)
+				}
+			}
+
+			canDCSync := slices.Contains(rights, "DCSync") || (slices.Contains(rights, "GetChanges") && slices.Contains(rights, "GetChangesAll"))
+			canControlDomain := slices.ContainsFunc(dcsyncRights[3:], func(right string) bool {
+				return pToRights[p][right]
+			})
+
+			if !canDCSync && !canControlDomain {
 				continue
 			}
 
 			dcsync = append(dcsync, DCSyncGrant{
 				Domain:    g.QualifiedName(o.ObjectIdentifier),
 				Principal: g.QualifiedName(p),
+				Rights:    rights,
 				Deleted:   g.Deleted(p),
 			})
 		}
