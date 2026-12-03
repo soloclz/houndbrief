@@ -144,34 +144,81 @@ func TestRunReport(t *testing.T) {
 	}
 }
 
-// TestRunFormatNotImplemented checks that run rejects the text and md formats
-// until houndbrief can write them, before it opens the collection.
-func TestRunFormatNotImplemented(t *testing.T) {
+// TestRunText checks that run writes the report as text for --format text,
+// which is the default format, to stdout or to the output file.
+func TestRunText(t *testing.T) {
+	const fixture = "../../testdata/already_at_goal_has_zero_hop_path/input"
 	dir := t.TempDir()
-	missing := filepath.Join(dir, "missing")
 	tests := []struct {
 		name   string
 		args   []string
-		format string
+		output string // the file that holds the report, or "" for stdout
 	}{
-		{"text is the default", []string{missing}, "text"},
-		{"text", []string{"--format", "text", missing}, "text"},
-		{"md", []string{"--format", "md", "-o", filepath.Join(dir, "out.md"), missing}, "md"},
+		{"text is the default", []string{fixture}, ""},
+		{"text", []string{"--format", "text", fixture}, ""},
+		{"output file", []string{"-o", filepath.Join(dir, "out.txt"), fixture}, filepath.Join(dir, "out.txt")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			code, stdout, stderr := runCLI(tt.args...)
-			if code != 2 {
-				t.Errorf("exit code = %d, want 2", code)
+			if code != 0 || stderr != "" {
+				t.Fatalf("exit code = %d, stderr = %q, want 0 and nothing", code, stderr)
 			}
-			want := "houndbrief: --format " + tt.format + " is not implemented yet; use --format json\n"
-			if stderr != want {
-				t.Errorf("stderr = %q, want %q", stderr, want)
+			got := stdout
+			if tt.output != "" {
+				if stdout != "" {
+					t.Errorf("stdout = %q, want nothing", stdout)
+				}
+				raw, err := os.ReadFile(tt.output)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got = string(raw)
 			}
-			if stdout != "" {
-				t.Errorf("stdout = %q, want nothing", stdout)
+			if want := "5 users, 2 groups, 1 computer\n"; !strings.HasPrefix(got, want) {
+				t.Errorf("the report does not start with %q:\n%s", want, got)
+			}
+			if want := "\nAS-REP roastable (1)\n  bob\n"; !strings.Contains(got, want) {
+				t.Errorf("the report does not have %q:\n%s", want, got)
+			}
+			// The last line has one newline, and no empty line follows it.
+			if !strings.HasSuffix(got, "\n") || strings.HasSuffix(got, "\n\n") {
+				t.Errorf("the report does not end with exactly one newline: %q", got)
 			}
 		})
+	}
+}
+
+// TestRunTextErrors checks that run reports an error of the collection for
+// the text format as it does for the json format.
+func TestRunTextErrors(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing")
+	code, stdout, stderr := runCLI(missing)
+	if code != 1 {
+		t.Errorf("exit code = %d, want 1", code)
+	}
+	if !strings.HasPrefix(stderr, "houndbrief: ") || !strings.Contains(stderr, missing) || strings.Count(stderr, "\n") != 1 {
+		t.Errorf("stderr = %q, want one line that starts with \"houndbrief: \" and has %s", stderr, missing)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want nothing", stdout)
+	}
+}
+
+// TestRunFormatNotImplemented checks that run rejects the md format until
+// houndbrief can write it, before it opens the collection.
+func TestRunFormatNotImplemented(t *testing.T) {
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "missing")
+	code, stdout, stderr := runCLI("--format", "md", "-o", filepath.Join(dir, "out.md"), missing)
+	if code != 2 {
+		t.Errorf("exit code = %d, want 2", code)
+	}
+	if want := "houndbrief: --format md is not implemented yet; use --format text or --format json\n"; stderr != want {
+		t.Errorf("stderr = %q, want %q", stderr, want)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want nothing", stdout)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "out.md")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("run created the output file: Stat error = %v", err)

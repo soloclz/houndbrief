@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -92,8 +93,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	if cfg.format != "json" {
-		fmt.Fprintf(stderr, "houndbrief: --format %s is not implemented yet; use --format json\n", cfg.format)
+	if cfg.format != "json" && cfg.format != "text" {
+		fmt.Fprintf(stderr, "houndbrief: --format %s is not implemented yet; use --format text or --format json\n", cfg.format)
 		return 2
 	}
 
@@ -108,13 +109,25 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	r := report.Build(c)
-	result, err := json.Marshal(r, json.Deterministic(true), jsontext.WithIndent("  "))
-	if err != nil {
-		fmt.Fprintf(stderr, "houndbrief: %v\n", err)
-		return 1
-	}
-	result = append(result, '\n')
+	var result []byte
 
+	switch cfg.format {
+	case "json":
+		result, err = json.Marshal(r, json.Deterministic(true), jsontext.WithIndent("  "))
+		if err != nil {
+			fmt.Fprintf(stderr, "houndbrief: %v\n", err)
+			return 1
+		}
+		result = append(result, '\n')
+	case "text":
+		var buf bytes.Buffer
+		err = r.WriteText(&buf)
+		if err != nil {
+			fmt.Fprintf(stderr, "houndbrief: %v\n", err)
+			return 1
+		}
+		result = buf.Bytes()
+	}
 	if cfg.output == "" || cfg.output == "-" {
 		_, err := stdout.Write(result)
 		if err != nil {
