@@ -103,6 +103,153 @@ func TestWriteText(t *testing.T) {
 			"  BOB@TEST.LOCAL",
 			"  CAROL@TEST.LOCAL (deleted)",
 		)},
+		// A row of DCSync is the principal, the domain and the rights.
+		{"dcsync", report.Report{
+			DCSync: []report.DCSyncGrant{
+				{Domain: "TEST.LOCAL", Principal: "svc_sync@TEST.LOCAL", Rights: []string{"GetChanges", "GetChangesAll", "WriteDacl"}},
+				{Domain: "TEST.LOCAL", Principal: "old_admin@TEST.LOCAL", Rights: []string{"GenericAll"}, Deleted: true},
+			},
+		}, lines(
+			"0 users, 0 groups, 0 computers",
+			"",
+			"DCSync (2)",
+			"  svc_sync@TEST.LOCAL on TEST.LOCAL: GetChanges, GetChangesAll, WriteDacl",
+			"  old_admin@TEST.LOCAL (deleted) on TEST.LOCAL: GenericAll",
+		)},
+		// A row of the reachers is the principal and then each step of its
+		// path: the relationships and the object that the step goes to.
+		{"path", report.Report{
+			Reachers: []report.Reacher{
+				{Name: "carol@TEST.LOCAL", Path: []report.Step{
+					{Relationships: []string{"GenericAll", "WriteDacl"}, To: "dave@TEST.LOCAL"},
+					{Relationships: []string{"MemberOf"}, To: "DOMAIN ADMINS@TEST.LOCAL"},
+				}},
+			},
+		}, lines(
+			"0 users, 0 groups, 0 computers",
+			"",
+			"Paths to privileged objects (1)",
+			"  carol@TEST.LOCAL -[GenericAll, WriteDacl]-> dave@TEST.LOCAL -[MemberOf]-> DOMAIN ADMINS@TEST.LOCAL",
+		)},
+		// Each deleted object of a path has "(deleted)": the principal and
+		// the object of each step.
+		{"path with deleted objects", report.Report{
+			Reachers: []report.Reacher{
+				{Name: "erin@TEST.LOCAL", Deleted: true, Path: []report.Step{
+					{Relationships: []string{"ForceChangePassword"}, To: "dave@TEST.LOCAL", Deleted: true},
+					{Relationships: []string{"MemberOf"}, To: "DOMAIN ADMINS@TEST.LOCAL"},
+				}},
+				{Name: "gina@TEST.LOCAL", Path: []report.Step{
+					{Relationships: []string{"GenericWrite"}, To: "OLD ADMINS@TEST.LOCAL", Deleted: true},
+				}},
+			},
+		}, lines(
+			"0 users, 0 groups, 0 computers",
+			"",
+			"Paths to privileged objects (2)",
+			"  erin@TEST.LOCAL (deleted) -[ForceChangePassword]-> dave@TEST.LOCAL (deleted) -[MemberOf]-> DOMAIN ADMINS@TEST.LOCAL",
+			"  gina@TEST.LOCAL -[GenericWrite]-> OLD ADMINS@TEST.LOCAL (deleted)",
+		)},
+		// The reachers go to two sections: the rows with Member false, and
+		// then the rows with Member true. Each section keeps the order of
+		// Reachers and counts only its rows.
+		{"paths and members", report.Report{
+			Reachers: []report.Reacher{
+				{Name: "frank@TEST.LOCAL", Member: true, Path: []report.Step{
+					{Relationships: []string{"MemberOf"}, To: "BACKUP OPERATORS@TEST.LOCAL"},
+				}},
+				{Name: "carol@TEST.LOCAL", Path: []report.Step{
+					{Relationships: []string{"GenericAll"}, To: "DOMAIN ADMINS@TEST.LOCAL"},
+				}},
+				{Name: "heidi@TEST.LOCAL", Member: true, Path: []report.Step{
+					{Relationships: []string{"WriteDacl", "MemberOf"}, To: "DOMAIN ADMINS@TEST.LOCAL"},
+				}},
+			},
+		}, lines(
+			"0 users, 0 groups, 0 computers",
+			"",
+			"Paths to privileged objects (1)",
+			"  carol@TEST.LOCAL -[GenericAll]-> DOMAIN ADMINS@TEST.LOCAL",
+			"",
+			"Members of privileged objects (2)",
+			"  frank@TEST.LOCAL -[MemberOf]-> BACKUP OPERATORS@TEST.LOCAL",
+			"  heidi@TEST.LOCAL -[WriteDacl, MemberOf]-> DOMAIN ADMINS@TEST.LOCAL",
+		)},
+		{"only members", report.Report{
+			Reachers: []report.Reacher{
+				{Name: "frank@TEST.LOCAL", Member: true, Path: []report.Step{
+					{Relationships: []string{"MemberOf"}, To: "BACKUP OPERATORS@TEST.LOCAL"},
+				}},
+			},
+		}, lines(
+			"0 users, 0 groups, 0 computers",
+			"",
+			"Members of privileged objects (1)",
+			"  frank@TEST.LOCAL -[MemberOf]-> BACKUP OPERATORS@TEST.LOCAL",
+		)},
+		// The sections are in this order.
+		{"order of the sections", report.Report{
+			Warnings: []string{"no groups were collected"},
+			DCSync:   []report.DCSyncGrant{{Domain: "TEST.LOCAL", Principal: "alice@TEST.LOCAL", Rights: []string{"DCSync"}}},
+			Reachers: []report.Reacher{
+				{Name: "bob@TEST.LOCAL", Member: true, Path: []report.Step{{Relationships: []string{"MemberOf"}, To: "DOMAIN ADMINS@TEST.LOCAL"}}},
+				{Name: "carol@TEST.LOCAL", Path: []report.Step{{Relationships: []string{"Owns"}, To: "DOMAIN ADMINS@TEST.LOCAL"}}},
+			},
+			ASREPRoastable: []report.ASREPRoastableUser{{Name: "dave@TEST.LOCAL"}},
+		}, lines(
+			"0 users, 0 groups, 0 computers",
+			"",
+			"Warnings (1)",
+			"  no groups were collected",
+			"",
+			"DCSync (1)",
+			"  alice@TEST.LOCAL on TEST.LOCAL: DCSync",
+			"",
+			"Paths to privileged objects (1)",
+			"  carol@TEST.LOCAL -[Owns]-> DOMAIN ADMINS@TEST.LOCAL",
+			"",
+			"Members of privileged objects (1)",
+			"  bob@TEST.LOCAL -[MemberOf]-> DOMAIN ADMINS@TEST.LOCAL",
+			"",
+			"AS-REP roastable (1)",
+			"  dave@TEST.LOCAL",
+		)},
+		// A character of the collection that is not printable is written
+		// as its Go escape, so that a row stays on one line and the
+		// terminal gets no control character. A backslash stays as it is.
+		{"characters that are not printable", report.Report{
+			Collection: report.Collection{Metadata: map[string]collection.Meta{
+				"x_users.json": collector("Rust\nHound"),
+			}},
+			Warnings: []string{"unhandled file a\tb.json"},
+			ASREPRoastable: []report.ASREPRoastableUser{
+				{Name: "first\nsecond"},
+				{Name: "red\x1b[31m"},
+				{Name: "back\r\x00\x7f"},
+				{Name: "right\u202eto left"},
+				{Name: `TEST\bob`},
+				{Name: "王小明 é"},
+			},
+			Reachers: []report.Reacher{
+				{Name: "a\nb", Path: []report.Step{{Relationships: []string{"Owns"}, To: "c\nd"}}},
+			},
+		}, lines(
+			`0 users, 0 groups, 0 computers (Rust\nHound)`,
+			"",
+			"Warnings (1)",
+			`  unhandled file a\tb.json`,
+			"",
+			"Paths to privileged objects (1)",
+			`  a\nb -[Owns]-> c\nd`,
+			"",
+			"AS-REP roastable (6)",
+			`  first\nsecond`,
+			`  red\x1b[31m`,
+			`  back\r\x00\x7f`,
+			`  right\u202eto left`,
+			`  TEST\bob`,
+			"  王小明 é",
+		)},
 		// Warnings come before the other sections. The empty slices are
 		// what Build gives for a section without rows.
 		{"sections", report.Report{

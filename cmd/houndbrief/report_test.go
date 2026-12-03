@@ -178,8 +178,15 @@ func TestRunText(t *testing.T) {
 			if want := "5 users, 2 groups, 1 computer\n"; !strings.HasPrefix(got, want) {
 				t.Errorf("the report does not start with %q:\n%s", want, got)
 			}
-			if want := "\nAS-REP roastable (1)\n  bob\n"; !strings.Contains(got, want) {
-				t.Errorf("the report does not have %q:\n%s", want, got)
+			for _, want := range []string{
+				"\nDCSync (2)\n  alice on TEST.LOCAL: GetChanges, GetChangesAll\n",
+				"\nPaths to privileged objects (2)\n  carol -[GenericAll]-> SRVADMINS@TEST.LOCAL\n  dave -[GenericWrite]-> carol -[GenericAll]-> SRVADMINS@TEST.LOCAL\n",
+				"\nMembers of privileged objects (1)\n  bob -[MemberOf]-> DOMAIN ADMINS@TEST.LOCAL\n",
+				"\nAS-REP roastable (1)\n  bob\n",
+			} {
+				if !strings.Contains(got, want) {
+					t.Errorf("the report does not have %q:\n%s", want, got)
+				}
 			}
 			// The last line has one newline, and no empty line follows it.
 			if !strings.HasSuffix(got, "\n") || strings.HasSuffix(got, "\n\n") {
