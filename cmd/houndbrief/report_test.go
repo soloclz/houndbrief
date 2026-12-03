@@ -182,6 +182,7 @@ func TestRunText(t *testing.T) {
 				"\nDCSync (2)\n  alice on TEST.LOCAL: GetChanges, GetChangesAll\n",
 				"\nPaths to privileged objects (2)\n  carol -[GenericAll]-> SRVADMINS@TEST.LOCAL\n  dave -[GenericWrite]-> carol -[GenericAll]-> SRVADMINS@TEST.LOCAL\n",
 				"\nMembers of privileged objects (1)\n  bob -[MemberOf]-> DOMAIN ADMINS@TEST.LOCAL\n",
+				"\nKerberoastable (1)\n  alice: MSSQLSvc/db\n",
 				"\nAS-REP roastable (1)\n  bob\n",
 			} {
 				if !strings.Contains(got, want) {
