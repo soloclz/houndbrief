@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"slices"
 	"strings"
 
@@ -16,23 +17,24 @@ import (
 	"github.com/soloclz/houndbrief/internal/report"
 )
 
-const usage = "usage: houndbrief [--format text|md|json] [-o FILE] <collection>"
+const usage = "usage: houndbrief [--format text|json] [-o FILE] <collection>\n" + "       houndbrief --version"
 
 type config struct {
-	path   string
-	format string
-	output string
+	path    string
+	format  string
+	output  string
+	version bool
 }
 
 func parseArgs(args []string) (config, error) {
 	flagSet := flag.NewFlagSet("houndbrief", flag.ContinueOnError)
 	flagSet.SetOutput(io.Discard)
 	c := config{format: "text"}
-	flagSet.Func("format", "output format: text|md|json", func(s string) error {
+	flagSet.Func("format", "output format: text|json", func(s string) error {
 		switch s {
-		case "text", "md", "json":
+		case "text", "json":
 		default:
-			return fmt.Errorf("unknown format %q (want text, md, or json)", s)
+			return fmt.Errorf("unknown format %q (want text or json)", s)
 		}
 		c.format = s
 		return nil
@@ -46,6 +48,7 @@ func parseArgs(args []string) (config, error) {
 	}
 	flagSet.Func("o", "output path", setOutput)
 	flagSet.Func("output", "output path", setOutput)
+	flagSet.BoolVar(&c.version, "version", false, "print the version")
 
 	paths := []string{}
 	var after []string
@@ -68,6 +71,10 @@ func parseArgs(args []string) (config, error) {
 	}
 
 	paths = append(paths, after...)
+
+	if c.version {
+		return c, nil
+	}
 
 	if len(paths) == 0 {
 		return config{}, errors.New("missing collection path")
@@ -93,9 +100,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	if cfg.format != "json" && cfg.format != "text" {
-		fmt.Fprintf(stderr, "houndbrief: --format %s is not implemented yet; use --format text or --format json\n", cfg.format)
-		return 2
+	if cfg.version {
+		info, ok := debug.ReadBuildInfo()
+		version := "(devel)"
+		if ok {
+			version = info.Main.Version
+		}
+		fmt.Fprintf(stdout, "houndbrief %s\n", version)
+		return 0
 	}
 
 	if cfg.output != "-" && sameFile(cfg.path, cfg.output) {

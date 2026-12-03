@@ -213,17 +213,20 @@ func TestRunTextErrors(t *testing.T) {
 	}
 }
 
-// TestRunFormatNotImplemented checks that run rejects the md format until
-// houndbrief can write it, before it opens the collection.
-func TestRunFormatNotImplemented(t *testing.T) {
+// TestRunUnknownFormat checks that run rejects a format that houndbrief
+// does not have, before it opens the collection.
+func TestRunUnknownFormat(t *testing.T) {
 	dir := t.TempDir()
 	missing := filepath.Join(dir, "missing")
 	code, stdout, stderr := runCLI("--format", "md", "-o", filepath.Join(dir, "out.md"), missing)
 	if code != 2 {
 		t.Errorf("exit code = %d, want 2", code)
 	}
-	if want := "houndbrief: --format md is not implemented yet; use --format text or --format json\n"; stderr != want {
-		t.Errorf("stderr = %q, want %q", stderr, want)
+	if want := `unknown format "md"`; !strings.Contains(stderr, want) {
+		t.Errorf("stderr = %q, want it to contain %q", stderr, want)
+	}
+	if strings.Contains(stderr, missing) {
+		t.Errorf("stderr = %q, want no error of the collection", stderr)
 	}
 	if stdout != "" {
 		t.Errorf("stdout = %q, want nothing", stdout)
