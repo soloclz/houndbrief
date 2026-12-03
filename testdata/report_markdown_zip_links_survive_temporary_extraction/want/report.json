@@ -69,7 +69,7 @@
       "id": "S-1-5-21-1-1-1-500",
       "name": "Administrator",
       "kind": "user",
-      "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+      "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
       "properties": {
         "admincount": true
       }
@@ -103,7 +103,7 @@
       "group_id": "S-1-5-21-1-1-1-512",
       "group": "DOMAIN ADMINS@TEST.LOCAL",
       "rid": 512,
-      "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+      "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
       "administrator_memberships": []
     }
   ],
@@ -188,7 +188,7 @@
           "field": "admincount",
           "value": false,
           "evidence": {
-            "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+            "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
             "object_id": "S-1-5-21-1-1-1-1001",
             "field": "Properties.admincount"
           }
@@ -197,7 +197,7 @@
           "field": "enabled",
           "value": true,
           "evidence": {
-            "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+            "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
             "object_id": "S-1-5-21-1-1-1-1001",
             "field": "Properties.enabled"
           }
@@ -206,7 +206,7 @@
           "field": "hasspn",
           "value": true,
           "evidence": {
-            "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+            "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
             "object_id": "S-1-5-21-1-1-1-1001",
             "field": "Properties.hasspn"
           }
@@ -217,7 +217,7 @@
             "MSSQLSvc/db"
           ],
           "evidence": {
-            "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+            "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
             "object_id": "S-1-5-21-1-1-1-1001",
             "field": "Properties.serviceprincipalnames"
           }
@@ -236,7 +236,7 @@
           "field": "dontreqpreauth",
           "value": true,
           "evidence": {
-            "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+            "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
             "object_id": "S-1-5-21-1-1-1-1002",
             "field": "Properties.dontreqpreauth"
           }
@@ -255,7 +255,7 @@
           "field": "admincount",
           "value": true,
           "evidence": {
-            "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+            "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
             "object_id": "S-1-5-21-1-1-1-500",
             "field": "Properties.admincount"
           }
@@ -281,7 +281,7 @@
           ],
           "explanation": "SPN account: review the long-term key and service use",
           "evidence": {
-            "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+            "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
             "object_id": "S-1-5-21-1-1-1-1001",
             "field": "Properties.serviceprincipalnames"
           }
@@ -303,7 +303,7 @@
           "value": true,
           "explanation": "pre-authentication disabled: review the account password",
           "evidence": {
-            "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+            "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
             "object_id": "S-1-5-21-1-1-1-1002",
             "field": "Properties.dontreqpreauth"
           }
@@ -327,7 +327,7 @@
       },
       "right": "GetChanges",
       "evidence": {
-        "source_file": "outer [raw]&<review>/inner (capture)/t_domains.json",
+        "source_file": "outer [raw]&(review)/inner (capture)/t_domains.json",
         "object_id": "S-1-5-21-1-1-1",
         "field": "Aces[0]"
       },
@@ -349,7 +349,7 @@
       },
       "right": "GetChangesAll",
       "evidence": {
-        "source_file": "outer [raw]&<review>/inner (capture)/t_domains.json",
+        "source_file": "outer [raw]&(review)/inner (capture)/t_domains.json",
         "object_id": "S-1-5-21-1-1-1",
         "field": "Aces[1]"
       },
@@ -371,7 +371,7 @@
       },
       "right": "GetChanges",
       "evidence": {
-        "source_file": "outer [raw]&<review>/inner (capture)/t_domains.json",
+        "source_file": "outer [raw]&(review)/inner (capture)/t_domains.json",
         "object_id": "S-1-5-21-1-1-1",
         "field": "Aces[2]"
       },
@@ -393,7 +393,7 @@
       },
       "right": "GetChangesAll",
       "evidence": {
-        "source_file": "outer [raw]&<review>/inner (capture)/t_domains.json",
+        "source_file": "outer [raw]&(review)/inner (capture)/t_domains.json",
         "object_id": "S-1-5-21-1-1-1",
         "field": "Aces[3]"
       },
@@ -416,7 +416,7 @@
       "edge": "ForceChangePassword",
       "evidence": [
         {
-          "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+          "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
           "object_id": "S-1-5-21-1-1-1-1002",
           "field": "Aces[0]"
         }
@@ -436,7 +436,7 @@
       "edge": "MemberOf",
       "evidence": [
         {
-          "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+          "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
           "object_id": "S-1-5-21-1-1-1-512",
           "field": "Members[0]"
         }
@@ -456,7 +456,7 @@
       "edge": "GenericAll",
       "evidence": [
         {
-          "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+          "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
           "object_id": "S-1-5-21-1-1-1-1622",
           "field": "Aces[0]"
         }
@@ -476,7 +476,7 @@
       "edge": "GenericWrite",
       "evidence": [
         {
-          "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+          "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
           "object_id": "S-1-5-21-1-1-1-1003",
           "field": "Aces[0]"
         }
@@ -633,7 +633,7 @@
           "relationship": "MemberOf",
           "evidence": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-512",
               "field": "Members[0]"
             }
@@ -676,7 +676,7 @@
           "relationship": "GenericAll",
           "evidence": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-1622",
               "field": "Aces[0]"
             }
@@ -719,7 +719,7 @@
           "relationship": "GenericWrite",
           "evidence": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1003",
               "field": "Aces[0]"
             }
@@ -746,7 +746,7 @@
           "relationship": "GenericAll",
           "evidence": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-1622",
               "field": "Aces[0]"
             }
@@ -791,7 +791,7 @@
           "relationship": "MemberOf",
           "evidence": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-512",
               "field": "Members[0]"
             }
@@ -834,7 +834,7 @@
           "relationship": "ForceChangePassword",
           "evidence": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1002",
               "field": "Aces[0]"
             }
@@ -861,7 +861,7 @@
           "relationship": "MemberOf",
           "evidence": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-512",
               "field": "Members[0]"
             }
@@ -906,7 +906,7 @@
           ]
         },
         "evidence": {
-          "source_file": "outer [raw]&<review>/inner (capture)/t_computers.json",
+          "source_file": "outer [raw]&(review)/inner (capture)/t_computers.json",
           "object_id": "S-1-5-21-1-1-1-2001",
           "field": "LocalGroups[0]"
         }
@@ -926,7 +926,7 @@
         "failure_reason": null,
         "entries": [],
         "evidence": {
-          "source_file": "outer [raw]&<review>/inner (capture)/t_computers.json",
+          "source_file": "outer [raw]&(review)/inner (capture)/t_computers.json",
           "object_id": "S-1-5-21-1-1-1-2001",
           "field": "Sessions"
         }
@@ -944,7 +944,7 @@
         "failure_reason": null,
         "entries": [],
         "evidence": {
-          "source_file": "outer [raw]&<review>/inner (capture)/t_computers.json",
+          "source_file": "outer [raw]&(review)/inner (capture)/t_computers.json",
           "object_id": "S-1-5-21-1-1-1-2001",
           "field": "PrivilegedSessions"
         }
@@ -962,7 +962,7 @@
         "failure_reason": null,
         "entries": [],
         "evidence": {
-          "source_file": "outer [raw]&<review>/inner (capture)/t_computers.json",
+          "source_file": "outer [raw]&(review)/inner (capture)/t_computers.json",
           "object_id": "S-1-5-21-1-1-1-2001",
           "field": "RegistrySessions"
         }
@@ -1172,7 +1172,7 @@
           "outlet": "ACL queries (selected RightName values)",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_computers.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
               "field": "Aces"
             }
@@ -1186,7 +1186,7 @@
           "outlet": "local access",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_computers.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
               "field": "LocalGroups[].Collected"
             }
@@ -1200,7 +1200,7 @@
           "outlet": "local access",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_computers.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
               "field": "LocalGroups[].ObjectIdentifier"
             }
@@ -1214,7 +1214,7 @@
           "outlet": "local access",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_computers.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
               "field": "LocalGroups[].Results[].ObjectIdentifier"
             }
@@ -1228,7 +1228,7 @@
           "outlet": "local access",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_computers.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
               "field": "LocalGroups[].Results[].ObjectType"
             }
@@ -1242,7 +1242,7 @@
           "outlet": "object index",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_computers.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
               "field": "ObjectIdentifier"
             }
@@ -1256,7 +1256,7 @@
           "outlet": "object index",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_computers.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_computers.json",
               "object_id": "S-1-5-21-1-1-1-2001",
               "field": "Properties.name"
             }
@@ -1270,7 +1270,7 @@
           "outlet": "ACL queries (selected RightName values)",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_domains.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_domains.json",
               "object_id": "S-1-5-21-1-1-1",
               "field": "Aces[].PrincipalSID"
             }
@@ -1284,7 +1284,7 @@
           "outlet": "ACL queries (selected RightName values)",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_domains.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_domains.json",
               "object_id": "S-1-5-21-1-1-1",
               "field": "Aces[].RightName"
             }
@@ -1298,7 +1298,7 @@
           "outlet": "object index",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_domains.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_domains.json",
               "object_id": "S-1-5-21-1-1-1",
               "field": "ObjectIdentifier"
             }
@@ -1312,7 +1312,7 @@
           "outlet": "object index",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_domains.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_domains.json",
               "object_id": "S-1-5-21-1-1-1",
               "field": "Properties.name"
             }
@@ -1326,7 +1326,7 @@
           "outlet": "ACL queries (selected RightName values)",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-512",
               "field": "Aces"
             }
@@ -1340,7 +1340,7 @@
           "outlet": "ACL queries (selected RightName values)",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-1622",
               "field": "Aces[].PrincipalSID"
             }
@@ -1354,7 +1354,7 @@
           "outlet": "ACL queries (selected RightName values)",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-1622",
               "field": "Aces[].RightName"
             }
@@ -1368,7 +1368,7 @@
           "outlet": "membership",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-1622",
               "field": "Members"
             }
@@ -1382,7 +1382,7 @@
           "outlet": "membership",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-512",
               "field": "Members[].ObjectIdentifier"
             }
@@ -1396,7 +1396,7 @@
           "outlet": "membership",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-512",
               "field": "Members[].ObjectType"
             }
@@ -1410,12 +1410,12 @@
           "outlet": "object index",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-512",
               "field": "ObjectIdentifier"
             },
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-1622",
               "field": "ObjectIdentifier"
             }
@@ -1429,12 +1429,12 @@
           "outlet": "object index",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-512",
               "field": "Properties.name"
             },
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_groups.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_groups.json",
               "object_id": "S-1-5-21-1-1-1-1622",
               "field": "Properties.name"
             }
@@ -1448,17 +1448,17 @@
           "outlet": "ACL queries (selected RightName values)",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1001",
               "field": "Aces"
             },
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-500",
               "field": "Aces"
             },
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1004",
               "field": "Aces"
             }
@@ -1472,12 +1472,12 @@
           "outlet": "ACL queries (selected RightName values)",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1002",
               "field": "Aces[].PrincipalSID"
             },
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1003",
               "field": "Aces[].PrincipalSID"
             }
@@ -1491,12 +1491,12 @@
           "outlet": "ACL queries (selected RightName values)",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1002",
               "field": "Aces[].RightName"
             },
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1003",
               "field": "Aces[].RightName"
             }
@@ -1510,17 +1510,17 @@
           "outlet": "object index",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1001",
               "field": "ObjectIdentifier"
             },
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1002",
               "field": "ObjectIdentifier"
             },
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-500",
               "field": "ObjectIdentifier"
             }
@@ -1534,12 +1534,12 @@
           "outlet": "clues",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1001",
               "field": "Properties.admincount"
             },
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-500",
               "field": "Properties.admincount"
             }
@@ -1553,7 +1553,7 @@
           "outlet": "asrep",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1002",
               "field": "Properties.dontreqpreauth"
             }
@@ -1567,7 +1567,7 @@
           "outlet": "clues",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1001",
               "field": "Properties.enabled"
             }
@@ -1581,7 +1581,7 @@
           "outlet": "kerberoast",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1001",
               "field": "Properties.hasspn"
             }
@@ -1595,17 +1595,17 @@
           "outlet": "object index",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1001",
               "field": "Properties.samaccountname"
             },
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1002",
               "field": "Properties.samaccountname"
             },
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-500",
               "field": "Properties.samaccountname"
             }
@@ -1619,7 +1619,7 @@
           "outlet": "kerberoast",
           "examples": [
             {
-              "source_file": "outer [raw]&<review>/inner (capture)/t_users.json",
+              "source_file": "outer [raw]&(review)/inner (capture)/t_users.json",
               "object_id": "S-1-5-21-1-1-1-1001",
               "field": "Properties.serviceprincipalnames[]"
             }
