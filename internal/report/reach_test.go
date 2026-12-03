@@ -370,6 +370,44 @@ func TestBuildReachers(t *testing.T) {
 			computer("2001", `"Properties": {"name": "DNSADMINS@TEST.LOCAL"}, `+aces(alice, "GenericAll")),
 			named("1101", "ALICE@TEST.LOCAL", ""),
 		}, `[]`},
+		// The computer account of a domain controller is a target, by the
+		// rule of delegation.unconstrained: DC01 has the primary group 516,
+		// and DC02 has the isdc property. A deleted domain controller is a
+		// target too. A target has no row, so DC01 has none for its primary
+		// group, and the group 516 is not a target.
+		{"domain controller", []collection.Object{
+			group("516", "DOMAIN CONTROLLERS@TEST.LOCAL"),
+			computer("2001", `"Properties": {"name": "DC01.TEST.LOCAL"}, "PrimaryGroupSID": "`+testDomain+`-516", `+
+				aces(alice, "GenericAll", alice, "WriteAllowedToAct")),
+			computer("2002", `"Properties": {"name": "DC02.TEST.LOCAL", "isdc": true}, "PrimaryGroupSID": "`+testDomain+`-515", `+
+				aces(it, "ReadLAPSPassword")),
+			computer("2003", `"Properties": {"name": "DC03.TEST.LOCAL", "isdc": true}, "IsDeleted": true, `+
+				aces(carol, "GenericWrite")),
+			group("1601", "IT@TEST.LOCAL", bob),
+			named("1101", "ALICE@TEST.LOCAL", ""),
+			named("1102", "BOB@TEST.LOCAL", ""),
+			named("1103", "CAROL@TEST.LOCAL", ""),
+		}, `[
+			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["GenericAll", "WriteAllowedToAct"], "to": "DC01.TEST.LOCAL", "deleted": false}]},
+			{"name": "CAROL@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["GenericWrite"], "to": "DC03.TEST.LOCAL", "deleted": true}]},
+			{"name": "IT@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["ReadLAPSPassword"], "to": "DC02.TEST.LOCAL", "deleted": false}]},
+			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["MemberOf"], "to": "IT@TEST.LOCAL", "deleted": false}, {"relationships": ["ReadLAPSPassword"], "to": "DC02.TEST.LOCAL", "deleted": false}]}
+		]`},
+		// These are not targets: a computer that is not a domain
+		// controller, and a user whose primary group is 516 or whose isdc
+		// property is true.
+		{"not a domain controller", []collection.Object{
+			computer("2001", `"Properties": {"name": "WS01.TEST.LOCAL", "isdc": false}, "PrimaryGroupSID": "`+testDomain+`-515", `+
+				aces(alice, "GenericAll")),
+			computer("2002", `"Properties": {"name": "WS02.TEST.LOCAL"}, `+aces(alice, "GenericAll")),
+			named("1102", "BOB@TEST.LOCAL", `"PrimaryGroupSID": "`+testDomain+`-516", `+aces(alice, "GenericAll")),
+			user("1103", `"Properties": {"name": "CAROL@TEST.LOCAL", "isdc": true}, `+aces(alice, "GenericAll")),
+			named("1101", "ALICE@TEST.LOCAL", ""),
+		}, `[]`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

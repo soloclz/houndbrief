@@ -217,8 +217,6 @@ type Delegation struct {
 	// delegation: an account that gets the TGT of each user that connects
 	// to it. Domain controllers are not included. A domain controller
 	// always has unconstrained delegation.
-	// It is a computer whose isdc property is true, or whose primary group
-	// has the RID 516 (Domain Controllers).
 	Unconstrained []UnconstrainedDelegation `json:"unconstrained"`
 
 	// Constrained holds the users and computers that have an SPN or a
@@ -275,7 +273,8 @@ type Step struct {
 // A Reacher is a principal that is not a target and that reaches a target
 // through the edges of the graph. A target is a user or a group with a
 // well-known privileged RID, a principal of the dcsync member that the
-// collection has, or a group with the name DNSADMINS.
+// collection has, a group with the name DNSADMINS, or the computer account
+// of a domain controller.
 type Reacher struct {
 	// Name is the qualified name of the principal, or its SID if the
 	// collection does not have the principal.
@@ -551,9 +550,7 @@ func buildDelegation(c collection.Collection, g *graph.Graph) Delegation {
 		}
 
 		var obj struct {
-			PrimaryGroupSID string
-			Properties      struct {
-				IsDC                    bool     `json:"isdc"`
+			Properties struct {
 				UnconstrainedDelegation bool     `json:"unconstraineddelegation"`
 				AllowedToDelegate       []string `json:"allowedtodelegate"`
 				TrustedToAuth           bool     `json:"trustedtoauth"`
@@ -608,9 +605,7 @@ func buildDelegation(c collection.Collection, g *graph.Graph) Delegation {
 			}
 		}
 
-		isDC := o.Type == "computers" && (obj.Properties.IsDC || strings.HasSuffix(obj.PrimaryGroupSID, "-516"))
-
-		if !obj.Properties.UnconstrainedDelegation || isDC {
+		if !obj.Properties.UnconstrainedDelegation || isDC(o) {
 			continue
 		}
 
@@ -681,6 +676,10 @@ func buildReachers(c collection.Collection, g *graph.Graph) []Reacher {
 		}
 	}
 	for _, o := range c.Objects {
+		if isDC(o) {
+			add(o.ObjectIdentifier)
+		}
+
 		ps := dcsyncPrincipals(g, o)
 		for _, p := range ps {
 			if _, ok := g.Object(p.ID); ok {
@@ -823,6 +822,28 @@ func isDNSAdmin(g *graph.Graph, sid string) bool {
 	name := g.QualifiedName(sid)
 	before, _, _ := strings.Cut(name, "@")
 	return strings.EqualFold(before, "DNSADMINS")
+}
+
+// isDC reports whether o is the computer account of a domain controller: a
+// computer whose isdc property is true, or whose primary group has the RID
+// 516 (Domain Controllers).
+func isDC(o collection.Object) bool {
+	if o.Type != "computers" {
+		return false
+	}
+
+	var obj struct {
+		PrimaryGroupSID string
+		Properties      struct {
+			IsDC bool `json:"isdc"`
+		}
+	}
+
+	if err := json.Unmarshal(o.Raw, &obj); err != nil {
+		panic(fmt.Errorf("%s: %w", o.Path, err))
+	}
+
+	return obj.Properties.IsDC || strings.HasSuffix(obj.PrimaryGroupSID, "-516")
 }
 
 func dcsyncPrincipals(g *graph.Graph, o collection.Object) []dcsyncHolder {
