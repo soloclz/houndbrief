@@ -1,7 +1,6 @@
 package report_test
 
 import (
-	"cmp"
 	"encoding/json/jsontext"
 	"os"
 	"path/filepath"
@@ -114,9 +113,11 @@ func TestBuildReachers(t *testing.T) {
 				"path": [{"relationships": ["GenericWrite"], "to": "BOB@TEST.LOCAL", "deleted": false}, {"relationships": ["ForceChangePassword"], "to": "ALICE@TEST.LOCAL", "deleted": false},
 					{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
 		]`},
-		// A principal has one row, with a shortest path. Bob reaches the
-		// target in one step, and in two steps through Alice.
-		{"shortest path", []collection.Object{
+		// A principal has a row for each object that it has an edge to and
+		// that is a target or has a row. Bob reaches the target in one
+		// step, and in two steps through Alice. Rows are in the order of
+		// the number of steps.
+		{"row for each first step", []collection.Object{
 			controlled(group("512", daName, alice), bob, "AddMember"),
 			named("1101", "ALICE@TEST.LOCAL", aces(bob, "ForceChangePassword")),
 			named("1102", "BOB@TEST.LOCAL", ""),
@@ -124,7 +125,44 @@ func TestBuildReachers(t *testing.T) {
 			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": true,
 				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
-				"path": [{"relationships": ["AddMember"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
+				"path": [{"relationships": ["AddMember"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["ForceChangePassword"], "to": "ALICE@TEST.LOCAL", "deleted": false}, {"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
+		]`},
+		// The rows of a principal can go to different targets. Carol
+		// controls the target Server Operators, and she controls Dave, who
+		// is a member of Domain Admins. After its first step, a path is the
+		// shortest path of the object of that step, so Bob has one row: he
+		// controls only Carol, and the shortest path of Carol goes to
+		// Server Operators. The two rights of Carol on Dave are one step.
+		{"rows to different targets", []collection.Object{
+			controlled(group("549", "SERVER OPERATORS@TEST.LOCAL"), carol, "GenericAll"),
+			group("512", daName, dave),
+			named("1102", "BOB@TEST.LOCAL", ""),
+			named("1103", "CAROL@TEST.LOCAL", aces(bob, "GenericWrite")),
+			named("1104", "DAVE@TEST.LOCAL", aces(carol, "GenericAll", carol, "WriteDacl")),
+		}, `[
+			{"name": "CAROL@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["GenericAll"], "to": "SERVER OPERATORS@TEST.LOCAL", "deleted": false}]},
+			{"name": "DAVE@TEST.LOCAL", "deleted": false, "member": true,
+				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["GenericWrite"], "to": "CAROL@TEST.LOCAL", "deleted": false}, {"relationships": ["GenericAll"], "to": "SERVER OPERATORS@TEST.LOCAL", "deleted": false}]},
+			{"name": "CAROL@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["GenericAll", "WriteDacl"], "to": "DAVE@TEST.LOCAL", "deleted": false}, {"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
+		]`},
+		// A path does not come back to its principal. Alice controls Bob
+		// and herself, and the shortest path of Bob goes through Alice, so
+		// Alice has no row through Bob and no row through herself.
+		{"path that comes back", []collection.Object{
+			controlled(group("512", daName), alice, "AddMember"),
+			named("1101", "ALICE@TEST.LOCAL", aces(alice, "GenericWrite", bob, "ForceChangePassword")),
+			named("1102", "BOB@TEST.LOCAL", aces(alice, "GenericAll")),
+		}, `[
+			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["AddMember"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["ForceChangePassword"], "to": "ALICE@TEST.LOCAL", "deleted": false}, {"relationships": ["AddMember"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
 		]`},
 		// A step has each relationship from its object to the next one, in
 		// the order of graph.Graph.Out: control rights in the order of the
@@ -258,11 +296,11 @@ func TestBuildReachers(t *testing.T) {
 				"path": [{"relationships": ["ForceChangePassword"], "to": "BOB@TEST.LOCAL", "deleted": true},
 					{"relationships": ["GenericAll"], "to": "ENTERPRISE ADMINS@TEST.LOCAL", "deleted": true}]}
 		]`},
-		// A path without deleted objects comes before a shorter path with
-		// one. Alice reaches the target in two steps through the deleted Bob
-		// and in three steps through Carol and IT. Dave has only the path
-		// through Bob, and after Bob that path is the path of Bob.
-		{"path without deleted objects first", []collection.Object{
+		// A deleted object as the first step gives a row too. Alice reaches
+		// the target in two steps through the deleted Bob and in three
+		// steps through Carol and IT, and has the two rows. Dave has only
+		// the path through Bob, and after Bob that path is the path of Bob.
+		{"deleted first step", []collection.Object{
 			group("512", daName, bob, it),
 			group("1601", "IT@TEST.LOCAL", carol),
 			named("1101", "ALICE@TEST.LOCAL", ""),
@@ -274,6 +312,8 @@ func TestBuildReachers(t *testing.T) {
 				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "IT@TEST.LOCAL", "deleted": false, "member": true,
 				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["GenericAll"], "to": "BOB@TEST.LOCAL", "deleted": true}, {"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "CAROL@TEST.LOCAL", "deleted": false, "member": true,
 				"path": [{"relationships": ["MemberOf"], "to": "IT@TEST.LOCAL", "deleted": false}, {"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
 			{"name": "DAVE@TEST.LOCAL", "deleted": false, "member": false,
@@ -281,6 +321,25 @@ func TestBuildReachers(t *testing.T) {
 			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
 				"path": [{"relationships": ["ForceChangePassword"], "to": "CAROL@TEST.LOCAL", "deleted": false}, {"relationships": ["MemberOf"], "to": "IT@TEST.LOCAL", "deleted": false},
 					{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
+		]`},
+		// After its first step, a path is the shortest path of the object of
+		// that step, also when the principal has a path without deleted
+		// objects and that object has none. Alice is a member of Domain
+		// Admins, and she controls Bob, who reaches a target only through
+		// the deleted group 519.
+		{"first step to an object with only a deleted path", []collection.Object{
+			group("512", daName, alice),
+			account("groups", testDomain+"-519", `"Properties": {"name": "ENTERPRISE ADMINS@TEST.LOCAL"}, "IsDeleted": true, `+aces(bob, "GenericAll")),
+			named("1101", "ALICE@TEST.LOCAL", ""),
+			named("1102", "BOB@TEST.LOCAL", aces(alice, "ForceChangePassword")),
+		}, `[
+			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": true,
+				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+			{"name": "BOB@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["GenericAll"], "to": "ENTERPRISE ADMINS@TEST.LOCAL", "deleted": true}]},
+			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": false,
+				"path": [{"relationships": ["ForceChangePassword"], "to": "BOB@TEST.LOCAL", "deleted": false},
+					{"relationships": ["GenericAll"], "to": "ENTERPRISE ADMINS@TEST.LOCAL", "deleted": true}]}
 		]`},
 		// A principal that the collection does not have has a row, with its
 		// SID as the name.
@@ -300,6 +359,19 @@ func TestBuildReachers(t *testing.T) {
 			named("1101", "ALICE@TEST.LOCAL", `"PrimaryGroupSID": "S-1-5-21-9-9-9-1601"`),
 		}, `[{"name": "S-1-5-21-9-9-9-1601", "deleted": false, "member": false,
 			"path": [{"relationships": ["GenericAll"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}]`},
+		// A principal that has a row has no other row through an object
+		// that the collection does not have. Alice is a member of Domain
+		// Admins, and her primary group is the group that the collection
+		// does not have.
+		{"unknown object as a first step", []collection.Object{
+			controlled(group("512", daName, alice), "S-1-5-21-9-9-9-1601", "GenericAll"),
+			named("1101", "ALICE@TEST.LOCAL", `"PrimaryGroupSID": "S-1-5-21-9-9-9-1601"`),
+		}, `[
+			{"name": "ALICE@TEST.LOCAL", "deleted": false, "member": true,
+				"path": [{"relationships": ["MemberOf"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]},
+			{"name": "S-1-5-21-9-9-9-1601", "deleted": false, "member": false,
+				"path": [{"relationships": ["GenericAll"], "to": "DOMAIN ADMINS@TEST.LOCAL", "deleted": false}]}
+		]`},
 		// A principal of the dcsync member of the report is a target. Carol
 		// holds DCSync, and the group SYNC holds the two replication rights.
 		// Carol is also a member of SYNC, and a target has no row.
@@ -434,8 +506,10 @@ var reachersDiffer = map[string]string{
 // row for a deleted principal or for a principal that the collection does not
 // have, and its paths do not go through deleted objects, so those rows of
 // houndbrief are not compared. bhq has one relationship for a step, and it is
-// compared with the first relationship of the step of houndbrief. The order
-// of the rows is not compared: bhq puts rows in the order of the short names.
+// compared with the first relationship of the step of houndbrief. bhq has
+// one row for a principal: the test checks that houndbrief has each row of
+// bhq, and that it has rows for the same principals. The order of the rows is
+// not compared: bhq puts rows in the order of the short names.
 func TestBuildReachersMatchesOracle(t *testing.T) {
 	for name := range reachersDiffer {
 		if _, err := os.Stat(filepath.Join("../../testdata", name, "want/report.json")); err != nil {
@@ -504,14 +578,23 @@ func TestBuildReachersMatchesOracle(t *testing.T) {
 			}
 			return strings.Join(fields, "\x00")
 		}
-		order := func(a, b any) int { return cmp.Compare(key(a), key(b)) }
-		slices.SortFunc(gotRows, order)
-		slices.SortFunc(wantRows, order)
-		if len(gotRows) != len(wantRows) {
-			t.Fatalf("reachers has %d rows that bhq can have, want %d\n got %s\nwant %s", len(gotRows), len(wantRows), format(gotRows), format(wantRows))
+		// bhq has one row for a principal. houndbrief has that row, and a
+		// row for each other first step of the principal.
+		gotKeys, gotNames, wantNames := map[string]bool{}, map[string]bool{}, map[string]bool{}
+		for _, row := range gotRows {
+			gotKeys[key(row)] = true
+			gotNames[row.(map[string]any)["name"].(string)] = true
 		}
-		for _, d := range diffJSON("reachers", any(gotRows), any(wantRows)) {
-			t.Error(d)
+		for _, row := range wantRows {
+			wantNames[row.(map[string]any)["name"].(string)] = true
+			if !gotKeys[key(row)] {
+				t.Errorf("reachers has no row %s\n got %s", format(row), format(gotRows))
+			}
+		}
+		for name := range gotNames {
+			if !wantNames[name] {
+				t.Errorf("reachers has rows for %s, and bhq has none\n got %s\nwant %s", name, format(gotRows), format(wantRows))
+			}
 		}
 	})
 }

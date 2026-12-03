@@ -270,8 +270,10 @@ type Step struct {
 	Deleted bool `json:"deleted"`
 }
 
-// A Reacher is a principal that is not a target and that reaches a target
-// through the edges of the graph. A target is a user or a group with a
+// A Reacher is one path of a principal that is not a target and that reaches
+// a target through the edges of the graph. A principal has one Reacher for
+// each object that it has an edge to and that is a target or reaches one. A
+// target is a user or a group with a
 // well-known privileged RID, a principal of the dcsync member that the
 // collection has, a group with the name DNSADMINS, or the computer account
 // of a domain controller.
@@ -282,13 +284,14 @@ type Reacher struct {
 	Deleted bool   `json:"deleted"`
 
 	// Member is true if each step of Path has MemberOf: the principal has
-	// the privileges of the target already. Member is for Path only. If it
-	// is false, the principal can still have a longer path of MemberOf
-	// steps.
+	// the privileges of the target already. Member is for Path only.
 	Member bool `json:"member"`
 
-	// Path is a shortest path from the principal to a target. A path whose
-	// steps go to no deleted object comes before a shorter path with one.
+	// Path is a path from the principal to a target. After its first
+	// step, it is the shortest path of the object of that step; a path
+	// without deleted objects is used before a shorter path with one. Path
+	// does not come back to the principal, and it does not go through an
+	// object that the collection does not have.
 	Path []Step `json:"path"`
 }
 
@@ -334,8 +337,9 @@ type Report struct {
 	// through its groups is not included.
 	DCSync []DCSyncGrant `json:"dcsync"`
 
-	// Reachers is in the order of the number of steps of Path, and then of
-	// Name.
+	// Reachers holds the paths from principals to targets. A principal
+	// can have more than one. The order is by the number of steps of Path,
+	// and then by Name.
 	Reachers []Reacher `json:"reachers"`
 }
 
@@ -705,45 +709,60 @@ func buildReachers(c collection.Collection, g *graph.Graph) []Reacher {
 		}
 	}
 
-	for _, edgeFrom := range found {
-		var path []Step
-		isMemberOf := true
-		current := edgeFrom
-		edgeMap := edgeMapWithDeleted
-		if _, ok := edgeMapWithoutDeleted[edgeFrom]; ok {
-			edgeMap = edgeMapWithoutDeleted
-		}
+	isReacher := make(map[string]bool)
+	for _, id := range found {
+		isReacher[id] = true
+	}
 
-		for {
-			edge, ok := edgeMap[current]
-			if !ok {
-				break
+	for _, principal := range found {
+		seen := make(map[string]bool)
+		for out := range g.Out(principal) {
+			first := out.To
+
+			if seen[first] {
+				continue
+			}
+			seen[first] = true
+
+			if !isTarget[first] && !isReacher[first] {
+				continue
 			}
 
-			var relationships []string
-			for out := range g.Out(current) {
-				if out.To == edge.To {
-					relationships = append(relationships, out.Relationship)
+			if first == principal {
+				continue
+			}
+
+			if _, ok := g.Object(first); !ok {
+				continue
+			}
+
+			edgeMap := edgeMapWithDeleted
+			if _, ok := edgeMapWithoutDeleted[first]; ok {
+				edgeMap = edgeMapWithoutDeleted
+			}
+
+			toIDs, rest := pathFrom(g, first, edgeMap)
+			path := append([]Step{stepTo(g, principal, first)}, rest...)
+
+			if slices.Contains(toIDs, principal) {
+				continue
+			}
+
+			isMemberOf := true
+
+			for _, step := range path {
+				if !slices.Contains(step.Relationships, "MemberOf") {
+					isMemberOf = false
 				}
 			}
 
-			if !slices.Contains(relationships, "MemberOf") {
-				isMemberOf = false
-			}
-			path = append(path, Step{
-				Relationships: relationships,
-				To:            g.QualifiedName(edge.To),
-				Deleted:       g.Deleted(edge.To),
+			reachers = append(reachers, Reacher{
+				Name:    g.QualifiedName(principal),
+				Deleted: g.Deleted(principal),
+				Member:  isMemberOf,
+				Path:    path,
 			})
-			current = edge.To
 		}
-
-		reachers = append(reachers, Reacher{
-			Name:    g.QualifiedName(edgeFrom),
-			Deleted: g.Deleted(edgeFrom),
-			Member:  isMemberOf,
-			Path:    path,
-		})
 	}
 
 	slices.SortStableFunc(reachers, func(r1, r2 Reacher) int {
@@ -781,6 +800,43 @@ func search(g *graph.Graph, targets []string, isTarget map[string]bool, skipDele
 	}
 
 	return edgeMap, found
+}
+
+// pathFrom returns the path from start to a target that edgeMap records: the
+// ObjectIdentifier of the object of each step, and the steps. edgeMap holds,
+// for an object, the edge to the next object of its shortest path. The path
+// is empty if edgeMap does not have start, such as when start is a target.
+func pathFrom(g *graph.Graph, start string, edgeMap map[string]graph.Edge) ([]string, []Step) {
+	var path []Step
+	var toIDs []string
+	current := start
+	for {
+		edge, ok := edgeMap[current]
+		if !ok {
+			break
+		}
+
+		path = append(path, stepTo(g, current, edge.To))
+		toIDs = append(toIDs, edge.To)
+		current = edge.To
+	}
+	return toIDs, path
+}
+
+// stepTo returns the step from the object from to the object to, with each
+// relationship that the graph has from from to to.
+func stepTo(g *graph.Graph, from, to string) Step {
+	var relationships []string
+	for out := range g.Out(from) {
+		if out.To == to {
+			relationships = append(relationships, out.Relationship)
+		}
+	}
+	return Step{
+		Relationships: relationships,
+		To:            g.QualifiedName(to),
+		Deleted:       g.Deleted(to),
+	}
 }
 
 func isDefaultDCSyncHolder(id string) bool {
